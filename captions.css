@@ -1,0 +1,165 @@
+@font-face {
+  font-family: "Anton";
+  src: url("fonts/anton.woff2") format("woff2");
+  font-weight: 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Archivo Black";
+  src: url("fonts/archivo-black.woff2") format("woff2");
+  font-weight: 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Bangers";
+  src: url("fonts/bangers.woff2") format("woff2");
+  font-weight: 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Bebas Neue";
+  src: url("fonts/bebas-neue.woff2") format("woff2");
+  font-weight: 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Lobster";
+  src: url("fonts/lobster.woff2") format("woff2");
+  font-weight: 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Montserrat";
+  src: url("fonts/montserrat.woff2") format("woff2");
+  font-weight: 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Orbitron";
+  src: url("fonts/orbitron.woff2") format("woff2");
+  font-weight: 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Oswald";
+  src: url("fonts/oswald.woff2") format("woff2");
+  font-weight: 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Pacifico";
+  src: url("fonts/pacifico.woff2") format("woff2");
+  font-weight: 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Permanent Marker";
+  src: url("fonts/permanent-marker.woff2") format("woff2");
+  font-weight: 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Playfair Display";
+  src: url("fonts/playfair-display.woff2") format("woff2");
+  font-weight: 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Space Mono";
+  src: url("fonts/space-mono.woff2") format("woff2");
+  font-weight: 900;
+  font-display: swap;
+}
+#subs {
+  padding: 10px 12px;
+}
+#capNav,
+.pair {
+  display: flex;
+  gap: 4px;
+}
+#capNav {
+  position: sticky;
+  top: -10px;
+  z-index: 4;
+  background: #16171c;
+  padding: 3px 0 5px;
+}
+#capNav button {
+  font-size: 12px;
+  padding: 8px 1px;
+  margin: 0;
+}
+#speechPanel #engine {
+  width: 100%;
+  padding: 10px 6px;
+}
+#speechPanel p {
+  margin: 8px 0;
+  font-size: 12px;
+}
+#speechPanel small,
+#designPanel small {
+  font-size: 11px;
+}
+#capGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+  margin: 10px 0;
+}
+#capGrid button {
+  font-size: 11px;
+  padding: 5px 5px 8px;
+  margin: 0;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+#capGrid canvas,
+#capDemo canvas {
+  display: block;
+  position: static;
+  width: 100%;
+  height: auto;
+  border-radius: 6px;
+  margin-bottom: 6px;
+}
+#capGrid button.active {
+  outline: 1px solid #bbef79;
+}
+#designPanel .pair {
+  position: sticky;
+  top: 27px;
+  z-index: 3;
+  background: #16171c;
+}
+#designPanel .pair button {
+  font-size: 12px;
+  padding: 9px 2px;
+}
+#apply {
+  background: #c2fa65;
+  color: #17210d;
+}
+#capGrid canvas {
+  aspect-ratio: 2.7;
+  object-fit: cover;
+}
+#capGrid button {
+  padding: 3px 3px 5px;
+}
+#capGrid {
+  margin-top: 4px;
+}
+#corrections {
+  margin: 12px 0;
+}
+#corrections summary {
+  cursor: pointer;
+  color: #c2fa65;
+}
+#corrections input {
+  width: 100%;
+  margin-top: 6px;
+}

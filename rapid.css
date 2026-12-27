@@ -1,0 +1,143 @@
+#audioInfo {
+  position: sticky;
+  top: -12px;
+  background: #1b2426;
+  padding: 10px;
+  border-radius: 8px;
+  margin-bottom: 8px;
+  z-index: 3;
+}
+#audioStatus {
+  font-size: 12px;
+  line-height: 1.4;
+}
+#level {
+  width: 100%;
+}
+.fallback {
+  justify-content: flex-start;
+  gap: 6px;
+  font-size: 12px;
+}
+.fallback input {
+  width: auto;
+  accent-color: #c2fa65;
+}
+#music #record {
+  background: #502735;
+  color: #ffbcc6;
+}
+#music #previewAudio {
+  color: #c2fa65;
+}
+#record.live {
+  color: #fff;
+}
+#gallery,
+#presets {
+  padding: 8px 11px 12px;
+}
+#lookBar {
+  position: sticky;
+  top: -9px;
+  z-index: 5;
+  background: #16171c;
+  padding: 5px 0 8px;
+}
+#lookBar .pair {
+  display: flex;
+  gap: 5px;
+  margin-bottom: 5px;
+}
+#findLook {
+  flex: 1;
+  width: 50%;
+}
+#lookBar button,
+#lookBar input,
+#lookBar select {
+  font-size: 12px;
+  padding: 7px;
+}
+#lookBar .pair > * {
+  flex: 1;
+}
+#lookBar #favOnly {
+  flex: 0 0 34px;
+  font-size: 14px;
+}
+#batchLook {
+  width: 100%;
+}
+#lookBar #favOnly.active {
+  color: #ffe181;
+  background: #514633;
+}
+#noLook {
+  color: #b5bbc6;
+  display: block;
+  margin: 8px;
+}
+#noLook[hidden] {
+  display: none;
+}
+#gallery p {
+  font-size: 11px;
+  margin: 0;
+  color: #b5bbc6;
+}
+#tiles button,
+#looks button {
+  position: relative;
+  font-size: 11px;
+  text-align: center;
+}
+#tiles,
+#looks {
+  gap: 7px;
+  margin-top: 6px;
+}
+.star {
+  position: absolute;
+  right: 5px;
+  top: 5px;
+  background: #16171caa;
+  border-radius: 50%;
+  width: 24px;
+  height: 24px;
+  text-align: center;
+  line-height: 24px;
+}
+.star:before {
+  content: "☆";
+  font-size: 16px;
+  color: white;
+}
+.star.saved:before {
+  content: "★";
+  color: #ffdd6e;
+}
+#lookBar .pair button:hover {
+  background: #3f4651;
+}
+#gallery button.picked,
+#presets button.picked {
+  outline: 1.5px solid #c2fa65;
+  outline-offset: -2px;
+}
+.rates {
+  display: flex;
+  gap: 4px;
+}
+.rates button {
+  flex: 1;
+  padding: 7px 1px !important;
+  font-size: 11px;
+  margin: 1px !important;
+}
+#replayCut {
+  width: 100%;
+  margin: 2px 0 5px;
+  color: #c2fa65;
+  font-size: 12px;
+}

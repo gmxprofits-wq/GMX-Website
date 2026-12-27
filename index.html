@@ -1,193 +1,485 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Colon Code Translator</title>
-  <link rel="stylesheet" href="style.css">
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
-</head>
-<body>
-
-  <!-- ===== REGISTRATION GATE ===== -->
-  <div class="gate-overlay" id="gate">
-    <div class="gate-box">
-      <div class="gate-icon">🔐</div>
-      <h2>Welcome</h2>
-      <p class="gate-sub">Enter your invite code and choose a username to continue</p>
-
-      <label class="gate-label">Invite Code</label>
-      <input type="text" id="gateCode" placeholder="XXXX-XXXX" autocomplete="off">
-
-      <label class="gate-label">Username</label>
-      <input type="text" id="gateName" placeholder="Enter your username" maxlength="20" autocomplete="off">
-
-      <button class="btn primary gate-btn" onclick="submitGate()">Enter</button>
-      <p class="gate-error" id="gateError"></p>
-
-      <p class="gate-admin-hint">🛡️ Admin? <a href="#" onclick="showAdminLogin(); return false;">Click here</a></p>
-    </div>
-  </div>
-
-  <!-- ===== ADMIN LOGIN GATE ===== -->
-  <div class="gate-overlay" id="adminGate">
-    <div class="gate-box">
-      <div class="gate-icon">🛡️</div>
-      <h2>Admin Access</h2>
-      <p class="gate-sub">Enter admin passcode</p>
-
-      <label class="gate-label">Passcode</label>
-      <input type="password" id="gateAdminPass" placeholder="Enter passcode" autocomplete="off">
-
-      <button class="btn primary gate-btn" onclick="submitAdminGate()">Login as Admin</button>
-      <p class="gate-error" id="gateAdminError"></p>
-
-      <p class="gate-admin-hint"><a href="#" onclick="showUserLogin(); return false;">← Back to user login</a></p>
-    </div>
-  </div>
-
-  <!-- ===== MAIN WEBSITE ===== -->
-  <div id="mainSite" style="display:none; width:100%;">
-
-    <!-- Top bar with user info -->
-    <div class="topbar">
-      <div class="user-info">
-        <div class="user-avatar" id="userAvatar">?</div>
-        <div class="user-details">
-          <span class="user-name" id="userName">Guest</span>
-          <span class="user-id" id="userId">ID: —</span>
-        </div>
-      </div>
-      <button class="edit-user-btn" onclick="logout()">Logout</button>
-    </div>
-
-    <header class="hero">
-      <div class="hero-badge">🔐 Secret Language</div>
-      <h1>Colon Code Translator</h1>
-      <p class="subtitle">
-        Encode & decode messages using only <code>:</code> <code>,</code> <code>?</code> <code>'</code><br>
-        <span class="rule">Rule: space between letters • double space between words</span>
-      </p>
+  <head>
+    <meta charset="utf-8" />
+    <title>GMX Studio 11</title>
+    <link rel="stylesheet" href="studio.css" />
+    <link rel="stylesheet" href="captions.css" />
+    <link rel="stylesheet" href="workbench.css" />
+    <link rel="stylesheet" href="rapid.css" />
+    <link rel="stylesheet" href="code-studio.css" />
+  </head>
+  <body>
+    <header>
+      <b class="brand"
+        ><svg width="29" height="26" viewBox="0 0 30 26">
+          <path
+            fill="#c2fa65"
+            d="M0 24 12 2h7L7 24zm11 0L23 2h7L18 24zm12 0 4-8 3 8z"
+          />
+        </svg>
+        GMX <span>Studio</span></b
+      >
+      <button id="undo" title="Undo Ctrl Z">↶</button
+      ><button id="redo" title="Redo Ctrl Y">↷</button>
+      <input
+        id="name"
+        aria-label="Project name"
+        value="Untitled project"
+        maxlength="70"
+      />
+      <button id="codeOpen">&lt;/&gt; Code Studio</button
+      ><button id="recover" title="Local project recovery">Drafts</button
+      ><button id="open">Open project</button
+      ><button id="save">Save project</button
+      ><button class="primary" id="export">Export ↗︎</button>
     </header>
-
-    <main class="container">
-
-      <!-- CODE → LETTERS -->
-      <section class="card">
-        <div class="card-header">
-          <div class="card-icon">🔓</div>
-          <div>
-            <h2>Code → Letters</h2>
-            <p class="card-sub">Paste code and decode it into a phrase</p>
+    <main>
+      <aside>
+        <nav id="tabs">
+          <button class="active" id="media">Media</button
+          ><button id="sound">Audio</button><button id="title">＋ Text</button
+          ><button id="captions">Captions</button>
+          <button id="effects">Transitions</button
+          ><button id="visualFX">Effects</button
+          ><button id="filters">Filters</button
+          ><button id="motion">Animation</button>
+          <button id="bench">✦ Studio tools</button
+          ><button id="layouts">Quick edits</button>
+        </nav>
+        <section id="utilities" hidden>
+          <input
+            type="search"
+            id="toolSearch"
+            placeholder="Search tools…"
+            aria-label="Search tools"
+          />
+          <div id="utilityList"></div>
+          <small
+            >AI cutout, blur and denoise request models from jsDelivr.
+            Processing runs locally. Use headphones when recording.</small
+          >
+          <p id="feedback" role="status"></p>
+        </section>
+        <section id="quick" hidden>
+          <h3>Quick edits</h3>
+          <small
+            >Applies a look, motion and transitions to the main sequence. Undo
+            restores your edit.</small
+          >
+          <div id="recipes"></div>
+          <hr />
+          <h3>Canvas presets</h3>
+          <div id="formats"></div>
+        </section>
+        <section id="drafts" hidden>
+          <h3>Local drafts</h3>
+          <label
+            ><input type="checkbox" id="autosave" checked /> Save
+            automatically</label
+          >
+          <p id="saveState">Preparing storage…</p>
+          <button id="newEdit">＋ New project</button>
+          <div id="draftList"></div>
+          <small
+            >Stored in this browser profile on this device. Clearing browser
+            data can remove drafts. Use Save project for a portable
+            backup.</small
+          >
+        </section>
+        <section id="library">
+          <button class="drop" id="import">
+            <strong>＋ Import media</strong
+            ><small>Drop video, image or audio files</small>
+          </button>
+          <div class="pair">
+            <button id="overlay">＋ Image layer</button
+            ><button id="videoLayer">＋ Video layer</button>
           </div>
-        </div>
+          <div id="assets"></div>
+          <label class="autoLabel"
+            ><input type="checkbox" id="onImport" checked /> Caption speech on
+            import</label
+          >
+          <small
+            >English · Local recognition · Choose download size in Captions
+            before importing.</small
+          >
 
-        <textarea id="codeInput" placeholder="Example:  : : : ,   : : : : ,"></textarea>
-
-        <div class="btn-row">
-          <button class="btn primary" onclick="codeToLetters()">Translate</button>
-          <button class="btn ghost" onclick="clearField('codeInput', 'codeOutput')">Clear</button>
-        </div>
-
-        <div class="output-header">
-          <span class="output-label">Output</span>
-          <button class="copy-btn" onclick="copyOutput('codeOutput', event)">📋 Copy</button>
-        </div>
-        <div class="output" id="codeOutput">Your decoded text will appear here…</div>
-      </section>
-
-      <!-- LETTERS → CODE -->
-      <section class="card">
-        <div class="card-header">
-          <div class="card-icon">🔒</div>
-          <div>
-            <h2>Letters → Code</h2>
-            <p class="card-sub">Type a phrase and encode it into code</p>
+          <button id="demo">▷ Try a sample edit</button>
+        </section>
+        <section hidden id="presets">
+          <h3 id="heading"></h3>
+          <div id="looks"></div>
+        </section>
+        <section hidden id="music">
+          <div id="audioInfo">
+            <div id="audioStatus" role="status">
+              Record a voice-over or extract a soundtrack.
+            </div>
+            <meter id="level" hidden min="0" max="1"></meter>
+            <button id="cancelSpeech" hidden>Stop captions to edit audio</button
+            ><button id="stopRead" hidden>Cancel extraction</button>
           </div>
+          <button id="record">● Record voice-over</button
+          ><button id="previewAudio">▷ Listen to selected track</button
+          ><button id="audioTools">Waveform, beats &amp; cleanup ↗</button>
+          <h3>Audio studio</h3>
+          <button id="song">＋ Add song or audio</button>
+          <p>
+            Insert an audio file at the playhead. Select its track to trim, fade
+            or change volume.
+          </p>
+          <button id="extract">Extract from another video</button
+          ><label class="fallback"
+            ><input type="checkbox" id="compat" /> Compatibility mode</label
+          >
+          <p>
+            Compatibility mode records the sound in real time. Keep this window
+            open.
+          </p>
+          <button id="detach">Detach selected clip audio</button>
+          <p>Make an independent audio track and mute the original clip.</p>
+          <button id="wav">Save selected audio as WAV</button>
+        </section>
+        <section hidden id="subs">
+          <div id="capNav">
+            <button id="speech" class="active">Speech</button
+            ><button id="design">Styles</button
+            ><button id="animate">Motion</button
+            ><button id="fonts">Fonts</button>
+          </div>
+          <div id="speechPanel">
+            <label for="engine">English speech model</label>
+            <select id="engine">
+              <option value="small">Quality · Small · ~275 MB</option>
+              <option value="base" selected>Balanced · Base · ~105 MB</option>
+              <option value="tiny">Fast · Tiny · ~65 MB</option>
+            </select>
+            <p id="modelInfo"></p>
+            <button id="auto">Generate English captions</button>
+            <p id="status" role="status"></p>
+            <small
+              >Local processing. Initial downloads from Hugging Face and
+              jsDelivr include the speech engine. Regenerating replaces captions
+              from this clip.</small
+            >
+            <details id="corrections">
+              <summary>Fix repeated words</summary>
+              <input
+                id="findWords"
+                placeholder="Find exact text"
+                aria-label="Find exact text"
+              /><input
+                id="newWords"
+                placeholder="Replace with"
+                aria-label="Replace with"
+              /><button id="changeWords">Replace across captions</button>
+            </details>
+            <div class="pair">
+              <button id="srtIn">Import SRT</button
+              ><button id="srtOut">Save SRT</button>
+            </div>
+          </div>
+          <div id="designPanel" hidden>
+            <div id="capDemo"></div>
+            <div hidden>
+              <select id="style"></select
+              ><select id="anim"></select
+              ><select id="typeface"></select>
+            </div>
+            <div class="pair">
+              <button id="oneCue">Selected only</button
+              ><button id="apply">Apply to all</button>
+            </div>
+
+            <div id="capGrid"></div>
+          </div>
+          <div id="lines"></div>
+        </section>
+        <section id="gallery" hidden>
+          <div id="lookBar">
+            <div class="pair">
+              <input
+                id="findLook"
+                type="search"
+                aria-label="Search looks"
+              /><button id="favOnly" title="Only favorites">★</button
+              ><select id="collection" aria-label="Transition category">
+                <option>All</option>
+                <option>Retro</option>
+                <option>Fast</option>
+              </select>
+            </div>
+            <div id="durationTools">
+              <div class="pair">
+                <select id="cutLength" aria-label="Transition duration">
+                  <option value=".15">0.15 s</option>
+                  <option value=".3" selected>0.30 s</option>
+                  <option value=".5">0.50 s</option>
+                  <option value=".8">0.80 s</option>
+                  <option value="1.2">1.20 s</option>
+                </select>
+                <button
+                  id="repeatCut"
+                  title="Copy the selected clip's transition to every cut"
+                >
+                  Apply all
+                </button>
+                <button
+                  id="mixCuts"
+                  title="Cycle through the visible transitions across the edit"
+                >
+                  Mix cuts
+                </button>
+              </div>
+            </div>
+            <button id="batchLook">Copy selected look to all clips</button
+            ><small hidden id="noLook"
+              >No matches. Clear search or turn off ★.</small
+            >
+          </div>
+          <button id="replayCut">▷ Replay selected cut</button>
+          <p>
+            Choose clip 2 or later. Mix cuts cycles through visible previews.
+          </p>
+          <div id="tiles"></div>
+        </section>
+      </aside>
+      <article>
+        <nav>
+          <strong>Player</strong
+          ><button class="active" title="Toggle preview captions only" id="cc">
+            CC · On</button
+          ><select id="ratio">
+            <option>16:9</option>
+            <option>9:16</option>
+            <option>1:1</option>
+            <option>4:5</option>
+          </select>
+        </nav>
+        <div id="stage">
+          <canvas width="1280" height="720"></canvas
+          ><button id="empty">＋ Add your first clip</button>
         </div>
-
-        <textarea id="letterInput" placeholder="Example:  HI BUDDY"></textarea>
-
-        <div class="btn-row">
-          <button class="btn primary" onclick="lettersToCode()">Translate</button>
-          <button class="btn ghost" onclick="clearField('letterInput', 'letterOutput')">Clear</button>
-        </div>
-
-        <div class="output-header">
-          <span class="output-label">Output</span>
-          <button class="copy-btn" onclick="copyOutput('letterOutput', event)">📋 Copy</button>
-        </div>
-        <div class="output" id="letterOutput">Your code will appear here…</div>
-      </section>
-
+        <footer>
+          <code id="clock"></code><button id="home" title="Start">|◀︎</button
+          ><button id="play" title="Space">▶︎</button
+          ><button id="full" title="Full screen">⛶</button>
+        </footer>
+      </article>
+      <aside>
+        <nav><strong>Inspector</strong></nav>
+        <section id="props"></section>
+      </aside>
     </main>
-
-    <!-- LEGEND -->
-    <section class="legend">
-      <div class="legend-header">
-        <h3>📖 Alphabet Legend</h3>
-        <button class="btn ghost small" onclick="toggleLegend()" id="legendToggle">Hide</button>
-      </div>
-      <div class="legend-grid" id="legendGrid"></div>
-    </section>
-
-    <!-- ADMIN PANEL (only shows for admin) -->
-    <section class="admin-section" id="adminSection" style="display:none;">
-      <div class="admin-header">
-        <h3>🛡️ Admin Panel</h3>
-        <span class="admin-lock unlocked">🔓 Admin</span>
-      </div>
-
-      <!-- Invite code generator -->
-      <div class="admin-block">
-        <h4>🔑 Generate Invite Codes</h4>
-        <p class="admin-desc">Create unique codes for new users. Give a code to someone so they can register.</p>
-        <div class="admin-input-row">
-          <input type="text" id="codeLabel" placeholder="Note (optional, e.g. 'for John')" maxlength="30">
-          <button class="btn primary" onclick="generateInvite()">Generate Code</button>
+    <div id="timeline">
+      <nav>
+        <button id="mark" title="Place or remove marker (M)">⚑</button
+        ><button id="split">✂　Split</button><button id="copy">Duplicate</button
+        ><button id="left" title="Move earlier">←</button
+        ><button id="right" title="Move later">→</button
+        ><button id="mute">Mute</button><button id="remove">Delete</button>
+        <div style="flex: 1"></div>
+        <button
+          id="match"
+          title="Extend the last photo to cover the audio track"
+        >
+          Match audio</button
+        ><button
+          class="active"
+          id="snap"
+          title="Snap near clip boundaries and the playhead"
+        >
+          Snap</button
+        ><button id="fitAll" title="Fit whole edit into view">Fit</button>
+        −<input
+          type="range"
+          min="0.001"
+          step="0.001"
+          max="160"
+          value="68"
+          id="zoom"
+          aria-label="Timeline zoom"
+        />＋
+      </nav>
+      <div id="lanes">
+        <div id="trackNames">
+          <span>TIME</span><span>Media</span
+          ><button id="captionTrackLabel" data-name="Captions">Captions</button
+          ><button id="textTrackLabel" data-name="Overlays">Overlays</button
+          ><button id="audioTrackLabel" data-name="Audio">Audio</button>
         </div>
-        <div class="invite-list" id="inviteList"></div>
-      </div>
-
-      <!-- Registered users -->
-      <div class="admin-block">
-        <h4>👥 Registered Users</h4>
-        <p class="admin-desc">Everyone who has registered with an invite code.</p>
-        <div class="user-list" id="userList"></div>
-      </div>
-
-      <!-- Stats -->
-      <div class="admin-block">
-        <h4>📊 Stats</h4>
-        <div class="admin-stats">
-          <div class="stat-card">
-            <span class="stat-label">Total Users</span>
-            <span class="stat-value" id="statUsers">0</span>
-          </div>
-          <div class="stat-card">
-            <span class="stat-label">Unused Codes</span>
-            <span class="stat-value" id="statUnused">0</span>
-          </div>
-          <div class="stat-card">
-            <span class="stat-label">Used Codes</span>
-            <span class="stat-value" id="statUsed">0</span>
-          </div>
-          <div class="stat-card">
-            <span class="stat-label">Your ID</span>
-            <span class="stat-value" id="statAdminId">ADMIN</span>
+        <div id="scroll">
+          <div id="tracks">
+            <div id="ruler"></div>
+            <div id="videoTrack"></div>
+            <div id="captionTrack"></div>
+            <div id="textTrack"></div>
+            <div id="audioTrack"></div>
+            <div id="needle"></div>
           </div>
         </div>
       </div>
-    </section>
-
-    <footer>
-      <p>Every letter is a code. Letters are separated by a space. Words are separated by two spaces.</p>
-    </footer>
-
-  </div>
-
-  <div id="toast" class="toast">✓ Copied!</div>
-
-  <script src="script.js"></script>
-</body>
+    </div>
+    <input
+      hidden
+      type="file"
+      multiple
+      accept="video/*,image/*,audio/*"
+      id="files"
+    /><input hidden type="file" accept=".gmx" id="project" />
+    <dialog>
+      <h2>Export video</h2>
+      <label
+        >Resolution<select id="res">
+          <option>720</option>
+          <option selected>1080</option>
+          <option>2160</option>
+        </select></label
+      ><label>Format<select id="format"></select></label>
+      <p>
+        30 fps target · Keep this window visible until the video finishes
+        playing. Higher resolutions need more processing power.
+      </p>
+      <progress id="progress" value="0" max="1"></progress>
+      <footer>
+        <button id="cancel">Cancel</button
+        ><button class="primary" id="render">Export video</button>
+      </footer>
+    </dialog>
+    <dialog id="codeStudio" aria-labelledby="codeHeading">
+      <div class="csBar">
+        <b id="codeHeading"><span>&lt;/&gt;</span> Code Studio</b>
+        <select id="sketch" aria-label="Example"></select>
+        <button id="loadSource">Open JS</button
+        ><button id="saveSource">Save JS</button>
+        <div class="spacer"></div>
+        <button id="closeCode">Close ×</button>
+      </div>
+      <div id="csBody">
+        <section id="csEditor">
+          <div class="csBar">
+            <strong>animation.js</strong><small>Canvas 2D</small>
+            <div class="spacer"></div>
+            <button id="runJS" class="primary">▶ Run　Ctrl Enter</button>
+          </div>
+          <div id="csInput">
+            <pre id="lineNumbers" aria-hidden="true"></pre>
+            <textarea
+              id="sourceCode"
+              aria-label="Animation JavaScript"
+              spellcheck="false"
+              autocapitalize="off"
+              wrap="off"
+            ></textarea>
+          </div>
+          <div id="csLog" role="status"></div>
+          <details>
+            <summary>Drawing commands &amp; timing</summary>
+            <p>
+              Write the body of one frame in JavaScript. <code>ctx</code> is the
+              2D context, <code>w, h</code> are pixels, <code>t</code> is
+              seconds, <code>p</code> runs from 0 to just below 1, and
+              <code>frame, fps, duration</code> describe the animation.
+            </p>
+            <p>
+              Use <code>TAU, sin, cos, lerp(a,b,p), rand()</code> or standard
+              Math functions. The canvas clears and the random seed resets each
+              frame. Draw using proportions for sharp scaling. No DOM or
+              imports. Only run code you trust.
+            </p>
+          </details>
+        </section>
+        <section id="csRight">
+          <div class="csBar">
+            <strong>Preview</strong>
+            <div class="spacer"></div>
+            <code id="csDimensions"></code>
+          </div>
+          <div id="csStage">
+            <canvas id="sketchCanvas" width="960" height="540"></canvas>
+          </div>
+          <div class="csBar">
+            <button id="csPlay">Pause</button
+            ><input
+              id="csScrub"
+              type="range"
+              min="0"
+              max="1000"
+              value="0"
+              aria-label="Scrub animation"
+            /><code id="csTime"></code>
+          </div>
+          <div id="csSettings">
+            <label
+              >Ratio<select id="csRatio">
+                <option>16:9</option>
+                <option>9:16</option>
+                <option>1:1</option>
+                <option>4:5</option>
+              </select></label
+            >
+            <label
+              >Resolution<select id="csSize">
+                <option value="720">HD</option>
+                <option value="1080" selected>Full HD</option>
+                <option value="1440">QHD</option>
+                <option value="2160">2160p</option>
+              </select></label
+            >
+            <label
+              >Frames / s<select id="csFPS">
+                <option>24</option>
+                <option selected>30</option>
+                <option>60</option>
+              </select></label
+            >
+            <label
+              >Seconds<input
+                type="number"
+                id="csDuration"
+                min="0.1"
+                max="120"
+                value="5"
+                step=".1"
+            /></label>
+          </div>
+          <div id="csActions">
+            <button id="csPNG">Frame PNG</button
+            ><button id="csVideo">Save WebM</button
+            ><button id="csOverlay">Add layer</button
+            ><button class="primary" id="csInsert">Add clip</button>
+          </div>
+          <div id="csRendering" hidden>
+            <progress id="csProgress" max="1" value="0"></progress
+            ><button id="csCancel">Cancel render</button>
+          </div>
+          <small id="csTip"
+            >Silent WebM · Add layer blends over footage using Screen. Draw on
+            black for a clear background.</small
+          >
+        </section>
+      </div>
+      <input id="sourceFile" type="file" hidden accept=".js,.txt" />
+    </dialog>
+    <div id="toast" hidden></div>
+    <input type="file" hidden id="pick" />
+    <script src="studio.js"></script>
+    <script src="timeline.js"></script>
+    <script src="captions.js"></script>
+    <script src="workbench.js"></script>
+    <script src="audio-tools.js"></script>
+    <script src="drafts.js"></script>
+    <script src="capture.js"></script>
+    <script src="rapid.js"></script>
+    <script src="tools.js"></script>
+    <script>
+      startWorkbench();
+    </script>
+    <script src="examples.js"></script>
+    <script src="webm.js"></script>
+    <script src="code-studio.js"></script>
+    <script src="pro3d.js"></script>
+  </body>
 </html>
