@@ -70,3 +70,35 @@
   };
   document.addEventListener("keydown",e=>{if(e.key==="Escape")main.classList.remove("bigPreview")});
 })();
+(()=>{
+  const actions=$("soundActions"),full=$("full"),main=document.body;
+  const mq=matchMedia("(max-width:1100px), (pointer:coarse) and (max-width:1250px)");
+  const buttons=["song","detach","extract","wav"].map(id=>{
+    const el=$(id),anchor=document.createComment(id);
+    el.before(anchor);
+    return {el,anchor,title:el.textContent};
+  });
+  const names=["＋ Add audio","Extract audio","From another video","Save WAV"];
+  function expand(open){
+    main.classList.toggle("bigPreview",open);
+    full.textContent=open?"Done":"Expand";
+    full.setAttribute("aria-label",open?"Close expanded preview":"Expand preview");
+  }
+  const desktopFull=full.onclick;
+  function layout(){
+    const compact=mq.matches;
+    buttons.forEach(({el,anchor,title},i)=>{
+      if(compact)actions.append(el);else anchor.after(el);
+      el.textContent=compact?names[i]:title;
+    });
+    expand(false);
+    if(compact)full.onclick=()=>expand(!main.classList.contains("bigPreview"));
+    else {full.textContent="⛶";full.onclick=desktopFull}
+  }
+  layout();mq.addEventListener("change",layout);
+  $("stage").addEventListener("dblclick",e=>{
+    if(mq.matches&&selected?.kind!=="text"&&e.target===canvas)expand(!main.classList.contains("bigPreview"));
+  });
+  document.addEventListener("keydown",e=>{if(mq.matches&&e.key==="Escape")expand(false)});
+  for(const el of [$("quickText"),$("quickAudio")])el.addEventListener("click",()=>{if(mq.matches)expand(false)},true);
+})();

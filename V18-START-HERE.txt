@@ -1,0 +1,101 @@
+GMX Studio 18   |   Video editor
+
+Extract the entire ZIP. On Windows open Start.cmd, or open index.html in Edge
+or Chrome. Save any old edit as a .gmx project in your old version before switching.
+Drafts are tied to the folder you opened.
+
+Mobile quick start
+Tap Media > Import media. The mobile preview uses the original audio and
+loads the video without scanning its entire soundtrack. The first portrait
+video in an empty 16:9 project selects 9:16. Change the ratio above the player.
+Tap Expand for a larger player with playback controls. Tap Done to edit again.
+For a wide film, turn the phone sideways while expanded.
+Tap Audio > Add audio to pick a local sound file. Select a video and use
+Extract audio to add its sound separately and mute the original. Single-track
+AAC can be copied to M4A. Trimmed selections use WAV. Save WAV is also
+available in Audio. Retry file decoder uses more memory on older devices.
+Phones default to 720p at 24 fps. Choose 540 Quick for a smaller draft.
+Choose 1080p or higher and Speed or High quality for a 30 fps export.
+Some phones only support real-time recording. Leave the tab visible.
+The file picker may need to download cloud-only files before the editor
+receives them. Try a local copy if picking a file takes a long time.
+
+Phone and tablet
+Open the hosted page in your browser. Tap Media to import clips, Timeline to
+trim and split, Audio for sound, Edit for selected clip settings, and Tools for
+effects and captions. Swipe along toolbars for extra actions. The slider below
+the picture scrubs the whole project. Drag the green corners to resize or tap
+Crop and move the orange handles. Rotate sideways for side-by-side editing.
+Use the top-left menu to name, open or save a project or enter a code studio.
+Save before closing your tab. On phones, start with 720p for large projects.
+
+GitHub Pages
+Back up the old version. Copy the contents of this folder into your existing
+Pages publishing directory, keeping index.html at the same level as before.
+Include vendor, fonts and examples. Refresh the page after deployment.
+On desktop, the wide layout appears automatically.
+
+File names
+Downloads start with GMXStudio and your project name, followed by an optional
+scene label, local date and time, a sequence number and a short session ID.
+The sequence restarts each time you open the editor with a fresh session ID.
+Saving a file does not change the project title.
+
+Fast video export
+Select Export > Fast · Auto > Speed. Choose 1080, 1440 or 2160 for 4K.
+Use MP4 for H.264 video and AAC sound. WebM uses VP8 or VP9 with Opus.
+Speed requests hardware acceleration where supported. High quality gives
+the encoder more time and a higher bitrate. Auto displays the current rate.
+1x takes as long as playback. 2x takes about half that time.
+
+Automatic GMX ending
+Every main export, Code Studio WebM and 3D Studio WebM adds the supplied
+three-second GMX Studio clip with sound. The logo fits inside the chosen
+frame without stretching. The main editor uses 24 fps for Mobile and 30 fps for Speed or High quality. Studio WebM
+downloads use the chosen frame rate. The timeline itself is unchanged.
+Adding a scene or layer to a project leaves it clean for editing. PNGs,
+WAVs and saved projects do not receive the outro. Avoid adding the clip
+manually, since an existing ending in imported footage will play too.
+Adding this ending requires rendering, so V14's shortcut for copying
+an unchanged video stream is no longer used.
+4K can take longer than playback, particularly on a software encoder.
+Use 1080p or 1440p for a quicker draft. Upscaling cannot add source detail.
+
+Background masking, audible speed changes and unsupported decoder settings
+can use real-time mode if the browser can record that format. Keep the tab
+visible for real-time recording. Try WebM if MP4 is unavailable.
+Very large exports are limited by browser memory. Save your project first.
+
+
+Sound
+On desktop, import the original video and wait for "Audio attached". Press Play.
+The desktop editor uses an offline FFmpeg decoder inside the extracted vendor folder.
+The attached soundtrack follows the video when you trim or move it.
+If the first track is silent the decoder tries the next track.
+The waveform appears for shorter files. Longer videos may take time to load.
+The meter beside playback shows the mix. Select the clip to adjust Volume.
+100% preserves the source level. Boost quiet recordings carefully to avoid distortion.
+Caption speech on import is now optional.
+
+Extract audio
+Select your video, then click Extract audio above the player. This adds a
+separate audio track at the clip's start and mutes the original to prevent echo.
+Select the new track and click Save WAV for a separate file. WAV saves the
+source selection before playback volume, fades or speed changes.
+If needed select Audio > Retry file decoder, then Extract audio again.
+This works offline without a microphone. The browser still needs to support
+the picture format. Very long recordings can exceed memory or WAV limits.
+When opening old projects, check that the clip is not muted. If an older
+extraction created a silent layer, remove that layer and unmute the video.
+
+Text
+Click + Text, type, then press Enter. Drag the title in the preview.
+Double-click a title to edit it. Change its duration or style in the Inspector.
+
+Framing
+Click a clip in the timeline or the preview. Use + Video layer to add an overlay.
+Drag inside to move. Drag green corners or scroll over the player to resize.
+Click Crop, drag the orange edges or corners, then click Done.
+If handles are offscreen, scroll down over the preview to reduce the size.
+Reset restores the default position, size and crop. Ctrl+Z undoes an edit.
+The framing guides stay out of exports.

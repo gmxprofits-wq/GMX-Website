@@ -1,13 +1,16 @@
 "use strict";
 // Offline timeline rendering. No preview playback or wall-clock frame capture.
+function exportFPS(){return $("preset14").value==="mobile"?24:30}
+if(phoneMode()){$("res").value="720";$("preset14").value="mobile";resize()}
 function exportBitrate(){
-  return ($("preset14").value==="quality"?{720:9,1080:18,1440:30,2160:60}:{720:6,1080:12,1440:22,2160:40})[$("res").value]*1e6;
+  if(exportFPS()===24)return ({540:2.6,720:4,1080:8,1440:16,2160:32})[$("res").value]*1e6;
+  return ($("preset14").value==="quality"?{540:5,720:9,1080:18,1440:30,2160:60}:{540:3,720:6,1080:12,1440:22,2160:40})[$("res").value]*1e6;
 }
 function exportHint(){
   const live=$("engine14").value==="live";
   for(const o of $("format").options)o.disabled=live&&!!o.dataset.offline;
   if($("format").selectedOptions[0]?.disabled)$("format").selectedIndex=[...$("format").options].findIndex(o=>!o.disabled);
-  $("renderState").textContent=live?"30 fps · Keep this window visible during playback.":"30 fps · Target bitrate "+exportBitrate()/1e6+" Mbps.";
+  $("renderState").textContent=live?exportFPS()+" fps · Keep this window visible during playback.":exportFPS()+" fps · Target bitrate "+exportBitrate()/1e6+" Mbps.";
   $("render").disabled=!$("format").value;
 }
 if(typeof Mediabunny!=="undefined" && window.VideoEncoder){
@@ -19,16 +22,24 @@ if(typeof Mediabunny!=="undefined" && window.VideoEncoder){
 for(const id of ["engine14","preset14","res","format"])$(id).onchange=exportHint;
 function assertRunning(){if(aborted)throw Error("Cancelled")}
 // Mix one second at a time. V13 video soundtracks are seekable stereo PCM.
-async function audioMixer(entries){
+async function audioMixer(entries,streams){
   const tracks=[],cache=new Map(),rate=48000;
   for(const {clip:c,at} of entries){
     if(!["audio","video"].includes(c.kind)||c.muted||c.volume===0)continue;
     if(c.speed!==1)throw Error("Pitch-preserving speed change.");
     const a=assets.get(c.asset);
+    if(phoneMode() && !a.soundURL && window.AudioDecoder){
+      try{
+        const src=await phoneReader(a.file,c.in,c.out);
+        if(src){streams.push(src);tracks.push({c,at:Math.round(at*rate),len:Math.round(duration(c)*rate),src})}
+        continue;
+      }catch{if(a.file.size>64000000)throw Error("Using device playback for large audio.")}
+    }
     if(!cache.has(a)){
       if(a.soundURL)cache.set(a,(await soundtrack(a.file)).pcm);
       else if(c.kind==="video" && /no audio stream|only silence/.test(a.soundLabel||""))continue;
       else {
+        if(phoneMode() && a.file.size>64000000)throw Error("Using device playback for large audio.");
         const off=new OfflineAudioContext(2,1,rate);
         cache.set(a,await off.decodeAudioData(await a.file.arrayBuffer()));
       }
@@ -44,22 +55,24 @@ async function audioMixer(entries){
       const begin=Math.max(pos,at),end=Math.min(pos+n,at+len);
       if(end<=begin)continue;
       const from=Math.round(c.in*rate)+begin-at;
-      const pcm=src instanceof Blob?new Int16Array(await src.slice(from*4,(from+end-begin)*4).arrayBuffer()):null;
+      const streamed=src.read?await src.read(from,end-begin):null;
+      const pcm=streamed || (src instanceof Blob?new Int16Array(await src.slice(from*4,(from+end-begin)*4).arrayBuffer()):null);
+      const divisor=streamed?1:32768;
       const l=pcm?null:src.getChannelData(0),r=pcm?null:src.getChannelData(src.numberOfChannels>1?1:0);
       const duck=c.duck==="On"?captions.filter(q=>q.start-.08<end/rate&&q.start+duration(q)+.1>begin/rate):[];
       for(let i=begin;i<end;i++){
         const j=i-begin,k=i-pos;
         let gain=(c.volume??100)/100*Math.min(1,c.fadeIn?(i-at)/(rate*c.fadeIn):1,c.fadeOut?(at+len-i)/(rate*c.fadeOut):1);
         if(duck.length&&duck.some(q=>i/rate>=q.start-.08&&i/rate<q.start+duration(q)+.1))gain*=.26;
-        left[k]+=gain*(pcm?(pcm[2*j]||0)/32768:l[from+j]||0);
-        right[k]+=gain*(pcm?(pcm[2*j+1]||0)/32768:r[from+j]||0);
+        left[k]+=gain*(pcm?(pcm[2*j]||0)/divisor:l[from+j]||0);
+        right[k]+=gain*(pcm?(pcm[2*j+1]||0)/divisor:r[from+j]||0);
       }
     }
     return buf;
   };
 }
 async function fastExport(){
-  const m=Mediabunny, started=performance.now(), seconds=total(), fps=30;
+  const m=Mediabunny, started=performance.now(), seconds=total(), fps=exportFPS(),streams=[];
   const mp4=$("format").value.includes("mp4"),quality=$("preset14").value==="quality";
   const status=$("renderState"),prog=$("progress");
   const [rw,rh]=$("ratio").value.split(":").map(Number),scale=+$("res").value/Math.min(rw,rh);
@@ -128,7 +141,7 @@ async function fastExport(){
       }
       if(!config)throw Error("Encoder unavailable for this resolution.");
     }
-    const mixAudio=await audioMixer(entries);
+    const mixAudio=await audioMixer(entries,streams);
     const ac=mp4?"aac":"opus";
     if(mp4&&!await m.canEncodeAudio("aac",{numberOfChannels:2,sampleRate:48000,bitrate:192000}))
       MediabunnyAacEncoder.registerAacEncoder();
@@ -195,6 +208,7 @@ async function fastExport(){
     say(("Exported "+w+" × "+h)+" in "+elapsed.toFixed(1)+" s · "+((seconds+3)/elapsed).toFixed(1)+"× real time");
   }finally{
     if(output&&!completed)try{await output.cancel()}catch{}
+    for(const stream of streams)try{await stream.close()}catch{}
     for(const r of readers.values()){r.sample?.close();try{await r.seq.return()}catch{}}
     for(const {input} of sources.values())input.dispose();
     surface.width=surface.height=1;

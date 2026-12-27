@@ -111,7 +111,7 @@ function historyStep(from, to) {
 }
 $("undo").onclick = () => historyStep(past, future);
 $("redo").onclick = () => historyStep(future, past);
-function resize(size = 720) {
+function resize(size = phoneMode()?480:720) {
   const [w, h] = $("ratio").value.split(":").map(Number);
   canvas.width = Math.round((size * w) / Math.min(w, h) / 2) * 2;
   canvas.height = Math.round((size * h) / Math.min(w, h) / 2) * 2;
@@ -132,16 +132,29 @@ function ready(el, event) {
   });
 }
 async function readAsset(file, id = uid()) {
+  file=knownMedia(file);
+  const light=phoneMode();
   const kind = file.type.split("/")[0];
   if (!["video", "audio", "image"].includes(kind))
     throw Error("Unknown file type");
   const el = document.createElement(kind === "image" ? "img" : kind);
   const url = URL.createObjectURL(file);
   try {
-    const wait = ready(el, kind === "image" ? "load" : "loadeddata");
-    el.preload = "auto";
+    const wait = mediaReady(el,kind==="image"?"load":light?"loadedmetadata":"loadeddata");
+    el.preload = light?"metadata":"auto";
+    if(kind==="video"){el.playsInline=true;el.muted=true}
     el.src = url;
     await wait;
+    if(light && kind!=="image" && el.duration===Infinity){
+      // Some browser recordings omit the container duration.
+      try{
+        const probe=new Mediabunny.Input({formats:Mediabunny.ALL_FORMATS,source:new Mediabunny.BlobSource(file)});
+        try{
+          const seconds=await probe.computeDuration();
+          if(Number.isFinite(seconds)&&seconds>0)Object.defineProperty(el,"duration",{value:seconds});
+        }finally{probe.dispose()}
+      }catch{}
+    }
     if (kind !== "image" && !(el.duration > 0 && isFinite(el.duration)))
       throw Error("Invalid duration");
     const thumb = document.createElement("canvas");
@@ -154,9 +167,14 @@ async function readAsset(file, id = uid()) {
         let h = 10 + 70 * Math.abs(Math.cos(i * 0.078) * Math.sin(i));
         g.fillRect(i, 60 - h / 2, 3, h);
       }
+    } else if(kind==="video" && el.readyState<2){
+      g.fillStyle="#202a30";g.fillRect(0,0,220,120);g.fillStyle="#c2fa65";g.font="bold 21px sans-serif";g.fillText("▶  "+stamp(el.duration),24,68);
     } else g.drawImage(el, 0, 0, 220, 120);
     const soundInfo={};
-    if(kind==="video"){
+    if(kind==="video"&&light){
+      soundInfo.soundLabel="Original video sound · Extract to edit separately";
+      $("soundState").textContent="Ready · "+file.name;
+    }else if(kind==="video"){
       const label=$("soundState");
       label.textContent="Reading audio from "+file.name+"…";
       try{
@@ -185,7 +203,7 @@ async function readAsset(file, id = uid()) {
 }
 function showAsset(a) {
   assets.set(a.id, a);
-  queueWave(a);
+  if(!phoneMode() || (a.kind==="audio" && a.el.duration<90))queueWave(a);
   const b = button("+ " + a.file.name, () => add(a));
   b.title = "Add " + a.file.name;
   const img = new Image();
@@ -200,12 +218,14 @@ async function ingest(files) {
   loading = true;
   for (const file of files) {
     try {
+      $("soundState").textContent="Opening "+file.name+"…";
       const a = await readAsset(file);
+      if(a.kind!=="video")$("soundState").textContent="Ready · "+file.name;
       showAsset(a);
       add(a);
       if (a.kind === "video") videos.push(selected);
     } catch (e) {
-      say(file.name + " • " + e.message);
+      $("soundState").textContent=e.message; say(file.name + " • " + e.message);
     }
   }
   loading = false;
@@ -256,6 +276,9 @@ function add(a) {
     c.start = time >= total() ? 0 : time;
     layers.push(c);
   } else {
+    if(phoneMode() && !clips.length && !layers.length && a.kind==="video" && $("ratio").value==="16:9" && a.el.videoHeight>a.el.videoWidth){
+      $("ratio").value="9:16";resize();
+    }
     clips.push(c);
     time = start(c);
   }
@@ -306,8 +329,12 @@ function getPlayer(c) {
   if (!players.has(c.id)) {
     const el = document.createElement(c.kind);
     el.preload = "auto";
-    el.src = a.url;
     el.playsInline = true;
+    if(phoneMode() && c.kind==="video"){
+      el.muted=true;
+      el.onloadedmetadata=()=>{if(!playing && el.readyState<2 && !el.seeking)el.currentTime=Math.min(c.in+.001,c.out)};
+    }
+    el.src = a.url;
     el.onloadeddata = el.onseeked = () => {
       if (!playing) draw();
     };
@@ -1378,6 +1405,7 @@ $("render").onclick = async () => {
   $("render").disabled = $("format").disabled = $("res").disabled = true;
   try {
     $("engine14").disabled=$("preset14").disabled=true;
+    if(phoneMode()){setupAudio();audio.resume().catch(()=>{})}
     await fontReady;
     if ($("engine14").value==="auto") {
       const before=time;
@@ -1416,7 +1444,7 @@ $("render").onclick = async () => {
     for (const c of first.filter(Boolean)) {
       const el = sync(c, 0, false);
       if (c.kind !== "image") {
-        if (el.readyState < 2) await ready(el, "loadeddata");
+        if (el.readyState < 2) await mediaReady(el, "loadeddata");
         if (el.seeking) await ready(el, "seeked");
         const sound=players.get(c.id)?.sound;
         if(sound){
@@ -1430,7 +1458,7 @@ $("render").onclick = async () => {
     draw();
     await gmxEnd.prepare();
     if(aborted)return finish();
-    const stream = canvas.captureStream(30);
+    const stream = canvas.captureStream(exportFPS());
     stream.addTrack(mix.stream.getAudioTracks()[0]);
     const parts = [],
       mimeType = $("format").value;

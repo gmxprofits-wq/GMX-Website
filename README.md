@@ -1,6 +1,6 @@
-# GMX Studio 17
+# GMX Studio 18
 
-Start with V17-START-HERE.txt. The older notes below describe previous releases.
+Start with V18-START-HERE.txt. The older notes below describe previous releases.
 
 # GMX Studio 8
 
@@ -138,7 +138,7 @@ Caption speech on import is checked by default for newly imported videos. Unchec
 
 **Save project** downloads a new .gmx file with all imported originals, including unused media. Keep that file private if the sources are private. Local drafts are automatic where supported. Save a separate portable backup before closing. Open your own .gmx file with **Open project**.
 
-**Export** defaults to Fast · Auto. See V17-START-HERE.txt for formats, speed and compatibility.
+**Export** defaults to Fast · Auto. See V18-START-HERE.txt for formats, speed and compatibility.
 
 The editor has a sequential main track plus video and image overlays, timed text and mixed audio. It does not support automatic object tracking or CapCut project files. Use Open project for earlier GMX files. Keep a separate backup when moving between versions.
 

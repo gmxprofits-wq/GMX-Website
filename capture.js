@@ -210,6 +210,7 @@ async function putSound(file, at, clip) {
   time = at;
   refresh();
   reveal(at);
+  window.mobilePane?.("timeline");
   audioNote(
     "Added " +
       duration(selected).toFixed(2) +
@@ -385,7 +386,14 @@ async function extract(file, clip, save = false) {
     audioNote("Reading soundtrack…",true);
     let result;
     const isVideo=clip?.kind==="video" || (!clip && !file.type.startsWith("audio"));
-    if(isVideo){
+    if(phoneMode() && isVideo && !$("compat").checked){
+      tab("sound");
+      if(!save && (!clip || (!clip.in && clip.out===assets.get(clip.asset).el.duration))){
+        try{result=await phoneAAC(file)}
+        catch(e){if(e.message.includes("cancelled"))throw e}
+      }
+      if(!result)result=await mobileSound(file,clip);
+    }else if(isVideo){
       if($("compat").checked){soundCache.delete(file);$("compat").checked=false}
       try{
         result=sliceSound(await soundtrack(file),clip);

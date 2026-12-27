@@ -712,10 +712,11 @@ $("overlay").onclick = () =>
     refresh();
   });
 $("song").onclick = () =>
-  pick("audio/*", async (file) => {
+  pick("audio/*,.m4a,.aac,.wav,.mp3,.aiff,.flac,.ogg,.opus,.caf", async (file) => {
     const a = await readAsset(file);
     showAsset(a);
     add(a);
+    window.mobilePane?.("timeline");say("Audio added to the timeline");
   });
 async function decode(file) {
   setupAudio();
@@ -769,7 +770,9 @@ $("extract").onclick = () => {
 };
 async function selectedSound(save) {
   if (loading || mic) return say("Finish recording or processing first");
-  const c = selected;
+  let c = selected;
+  if(phoneMode()&&!save&&c?.kind!=="video")
+    c=clips.find(x=>x.kind==="video" && time>=start(x)&&time<start(x)+duration(x));
   if (c?.kind !== "video" && !(save && c?.kind === "audio"))
     return say("Select a " + (save ? "video or audio" : "video") + " clip");
   loading = true;
