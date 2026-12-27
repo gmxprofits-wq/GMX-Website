@@ -1,3 +1,7 @@
+# GMX Studio 17
+
+Start with V17-START-HERE.txt. The older notes below describe previous releases.
+
 # GMX Studio 8
 
 An independent, local video editor. No login, subscription, watermark or installation required. English auto captions (enabled by default) download a third-party runtime and model. Use a current desktop version of Microsoft Edge or Google Chrome. Keep all the files together after extracting the ZIP.
@@ -36,10 +40,10 @@ ctx.fill()
 ```
 
 - Choose 720, 1080, 1440 or 2160 pixels on the short edge. At 16:9, 2160 means 3840 × 2160. Choose 24, 30 or 60 fps and 0.1 to 120 seconds. Duration rounds to a whole frame. Use dimensions relative to w and h so artwork scales with the resolution.
-- **Save WebM** renders a silent VP9 or VP8 file frame by frame. The animation preview is lower resolution. A 4K render may take longer than playback. Use **Frame PNG** for a full-resolution still. Export depends on WebCodecs availability and device memory. Try shorter segments or 1080p if encoding fails.
+- **Save WebM** renders a VP9 or VP8 file with a three-second GMX ending and its audio frame by frame. The animation preview is lower resolution. A 4K render may take longer than playback. Use **Frame PNG** for a full-resolution still. Export depends on WebCodecs availability and device memory. Try shorter segments or 1080p if encoding fails.
 - **Add clip** puts the render on the main track. **Add layer** places it at the playhead over an existing clip using Screen blend. Draw bright objects on black for overlays. Black blends away. WebM output has no alpha channel. Your code draws an independent animation and does not read the underlying video. Use the Inspector to move, resize or blend it.
 - Select the rendered animation in the timeline and choose **Edit code** in the inspector. **Update clip** replaces its render and resets the clip trim to the full rendered length. The .gmx project stores the source with the clip. A reopened project uses cached video without executing the embedded source.
-- Use the main Export button for a composite with other footage or sound. That separate exporter still runs in real time at a target of 30 fps. Use Save WebM inside Code Studio for an exact frame count at the chosen rate.
+- Use the main Export button for compositions with footage and audio. Fast · Auto is the V15 default.
 - Only run trusted code. Code Studio uses a dedicated worker inside a sandboxed frame, blocks network requests in the sketch and stops frames that take too long. Avoid huge allocations. The editor does not support external JS modules or HTML.
 
 ## Audio and quick editing
@@ -77,7 +81,7 @@ Open Audio and click Record voice-over. Allow microphone access. Check the input
 - **Voice cleanup**, **Normalize volume**, **Bass boost** and **AI denoise** add a processed mono track and mute the source. Keep the original for undo. **Audio ducking** lowers a selected track when timed captions are active. It needs captions to work.
 - **AI cutout** removes the background behind a person. Add a portrait as a video layer over a different main background. **AI blur** softens the background. Both use MediaPipe Selfie Segmentation via jsDelivr and require compatible graphics support. The preview and export use the latest available mask, which may lag during fast motion. Wait for the preview to load before exporting. If unavailable, select Background → Off, or use Green screen or Blue screen on appropriately filmed material. Use Key strength to adjust removal.
 - **AI denoise** requests Jitsi RNNoise from jsDelivr. If unavailable the app labels and uses offline Voice cleanup instead. Both AI integrations are experimental. Their live model downloads could not be verified in the build environment. The other studio tools work without model installation.
-- V7 uses built-in browser rendering. Export runs in real time. More layers and heavier effects can reduce the frame rate. Try 720p first.
+- The real-time compatibility engine records the preview. Use Fast · Auto for offline rendering.
 
 ## Recover an edit
 
@@ -134,7 +138,7 @@ Caption speech on import is checked by default for newly imported videos. Unchec
 
 **Save project** downloads a new .gmx file with all imported originals, including unused media. Keep that file private if the sources are private. Local drafts are automatic where supported. Save a separate portable backup before closing. Open your own .gmx file with **Open project**.
 
-**Export** plays the edit in real time into a video download. Keep the window visible. WebM is the fallback if MP4 encoding is unavailable. The resolution setting controls the short edge in pixels. For 16:9, 2160 produces 3840 × 2160. Actual frame rate and supported formats depend on the browser and hardware. Try 720 and WebM first if frames drop or encoding fails. Large projects and long recordings can exceed browser memory. Use short projects and check the output before sharing.
+**Export** defaults to Fast · Auto. See V17-START-HERE.txt for formats, speed and compatibility.
 
 The editor has a sequential main track plus video and image overlays, timed text and mixed audio. It does not support automatic object tracking or CapCut project files. Use Open project for earlier GMX files. Keep a separate backup when moving between versions.
 

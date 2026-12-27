@@ -2,15 +2,20 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <title>GMX Studio 11</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#090a0d" />
+
+    <title>GMX Studio 17</title>
     <link rel="stylesheet" href="studio.css" />
     <link rel="stylesheet" href="captions.css" />
     <link rel="stylesheet" href="workbench.css" />
     <link rel="stylesheet" href="rapid.css" />
     <link rel="stylesheet" href="code-studio.css" />
+    <link rel="stylesheet" href="responsive.css" />
   </head>
   <body>
     <header>
+      <button id="menu17" aria-label="Project and studios" aria-expanded="false" aria-controls="project17"><svg viewBox="0 0 24 24" width="22" height="22" stroke="currentColor" stroke-width="2"><path d="M3 6H21M3 12H21M3 18H21"/></svg></button>
       <b class="brand"
         ><svg width="29" height="26" viewBox="0 0 30 26">
           <path
@@ -22,6 +27,7 @@
       >
       <button id="undo" title="Undo Ctrl Z">↶</button
       ><button id="redo" title="Redo Ctrl Y">↷</button>
+      <div id="project17">
       <input
         id="name"
         aria-label="Project name"
@@ -32,8 +38,9 @@
       ><button id="recover" title="Local project recovery">Drafts</button
       ><button id="open">Open project</button
       ><button id="save">Save project</button
-      ><button class="primary" id="export">Export ↗︎</button>
+      ></div><button class="primary" id="export">Export <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 14L14 2M3 2H14V13"/></svg></button>
     </header>
+    <nav id="dock17" aria-label="Workspace"></nav>
     <main>
       <aside>
         <nav id="tabs">
@@ -96,9 +103,9 @@
             <button id="overlay">＋ Image layer</button
             ><button id="videoLayer">＋ Video layer</button>
           </div>
-          <div id="assets"></div>
+          <small id="soundState" role="status"></small><div id="assets"></div>
           <label class="autoLabel"
-            ><input type="checkbox" id="onImport" checked /> Caption speech on
+            ><input type="checkbox" id="onImport" /> Caption speech on
             import</label
           >
           <small
@@ -132,13 +139,12 @@
           </p>
           <button id="extract">Extract from another video</button
           ><label class="fallback"
-            ><input type="checkbox" id="compat" /> Compatibility mode</label
+            ><input type="checkbox" id="compat" /> Retry file decoder</label
           >
           <p>
-            Compatibility mode records the sound in real time. Keep this window
-            open.
+            Audio is read locally from the video. Retry only if the first attempt failed.
           </p>
-          <button id="detach">Detach selected clip audio</button>
+          <button id="detach">Extract audio from selected video</button>
           <p>Make an independent audio track and mute the original clip.</p>
           <button id="wav">Save selected audio as WAV</button>
         </section>
@@ -248,7 +254,10 @@
       </aside>
       <article>
         <nav>
-          <strong>Player</strong
+          <button id="quickText">＋ Text</button>
+          <button id="quickAudio">Extract audio</button>
+          <button id="cropMode">Crop</button>
+          <button id="resetFrame" title="Reset crop, size and position">Reset</button
           ><button class="active" title="Toggle preview captions only" id="cc">
             CC · On</button
           ><select id="ratio">
@@ -259,11 +268,13 @@
           </select>
         </nav>
         <div id="stage">
+          <div id="bounds" hidden></div>
           <canvas width="1280" height="720"></canvas
           ><button id="empty">＋ Add your first clip</button>
         </div>
         <footer>
-          <code id="clock"></code><button id="home" title="Start">|◀︎</button
+          <input id="seek17" type="range" min="0" max="10000" value="0" aria-label="Seek through video" />
+          <code id="clock"></code><meter id="outputMeter" value="0" min="0" max="60" high="58" optimum="42" title="Audio output" aria-label="Audio output level"></meter><button id="home" title="Start">|◀︎</button
           ><button id="play" title="Space">▶︎</button
           ><button id="full" title="Full screen">⛶</button>
         </footer>
@@ -335,13 +346,13 @@
         >Resolution<select id="res">
           <option>720</option>
           <option selected>1080</option>
-          <option>2160</option>
+          <option>1440</option><option>2160</option>
         </select></label
       ><label>Format<select id="format"></select></label>
-      <p>
-        30 fps target · Keep this window visible until the video finishes
-        playing. Higher resolutions need more processing power.
-      </p>
+      <label>Engine<select id="engine14"><option value="auto">Fast · Auto</option><option value="live">Real-time</option></select></label>
+      <label>Encoding<select id="preset14"><option value="fast">Speed</option><option value="quality">High quality</option></select></label>
+      <div class="endNote">GMX Studio ending included · +3 s with sound</div>
+      <p id="renderState" role="status"></p>
       <progress id="progress" value="0" max="1"></progress>
       <footer>
         <button id="cancel">Cancel</button
@@ -456,7 +467,7 @@
             ><button id="csCancel">Cancel render</button>
           </div>
           <small id="csTip"
-            >Silent WebM · Add layer blends over footage using Screen. Draw on
+            >WebM includes a 3 s GMX ending with sound · Add layer blends over footage using Screen. Draw on
             black for a clear background.</small
           >
         </section>
@@ -465,6 +476,7 @@
     </dialog>
     <div id="toast" hidden></div>
     <input type="file" hidden id="pick" />
+    <script src="soundtrack.js"></script>
     <script src="studio.js"></script>
     <script src="timeline.js"></script>
     <script src="captions.js"></script>
@@ -473,6 +485,7 @@
     <script src="drafts.js"></script>
     <script src="capture.js"></script>
     <script src="rapid.js"></script>
+    <script src="direct.js"></script>
     <script src="tools.js"></script>
     <script>
       startWorkbench();
@@ -481,5 +494,11 @@
     <script src="webm.js"></script>
     <script src="code-studio.js"></script>
     <script src="pro3d.js"></script>
+    <script src="vendor/mediabunny.js"></script>
+    <script src="vendor/aac.js"></script>
+    <script src="vendor/gmx-end.js"></script>
+    <script src="outro.js"></script>
+    <script src="fast-export.js"></script>
+    <script src="responsive.js"></script>
   </body>
 </html>

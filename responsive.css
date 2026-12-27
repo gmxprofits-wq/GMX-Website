@@ -1,0 +1,132 @@
+#menu17,#dock17,#seek17{display:none}
+#project17{display:contents}
+body.bigPreview main article{position:fixed;inset:0;z-index:40;background:#0f1014;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+@media(max-width:1100px),(pointer:coarse) and (max-width:1250px){
+  body{
+    min-width:0;min-height:0;height:100vh;height:100dvh;
+    grid-template-columns:minmax(0,1fr);
+    grid-template-rows:52px minmax(184px,1fr) 57px clamp(246px,37dvh,415px);
+    gap:4px;padding:env(safe-area-inset-top) max(5px,env(safe-area-inset-right)) max(5px,env(safe-area-inset-bottom)) max(5px,env(safe-area-inset-left));
+    overflow-x:hidden;overflow-y:auto;font-size:14px;-webkit-text-size-adjust:100%;
+  }
+  main{display:contents}
+  main article{grid-area:2/1;min-width:0;min-height:0}
+  main aside,#timeline{display:none;grid-area:4/1;min-width:0;min-height:0}
+  body:is([data-pane="media"],[data-pane="audio"],[data-pane="tools"]) main aside:first-child,
+  body[data-pane="edit"] main aside:last-child,body[data-pane="timeline"] #timeline{display:flex}
+  body:not([data-pane="tools"]) #tabs{display:none}
+  button,select{touch-action:manipulation}
+  button{min-height:39px}
+  input:not([type=range]),select,textarea{font-size:16px}
+  header{grid-area:1/1;gap:3px;padding:0 3px;min-width:0;position:relative;z-index:10}
+  #menu17{display:grid;place-items:center;padding:0;background:transparent;width:37px}
+  header .brand{margin:0 auto 0 0;gap:7px;white-space:nowrap;font-size:17px;letter-spacing:-.7px}
+  .brand svg{width:24px}
+  #undo,#redo{width:39px;padding:0;font-size:20px;background:transparent}
+  #export{padding:0 13px;margin-left:4px;font-size:14px}
+  #project17{display:none}
+  .menuOpen #project17{display:grid;position:absolute;left:0;top:100%;width:min(100%,400px);padding:12px;gap:8px;grid-template-columns:1fr 1fr;max-height:75dvh;overflow:auto;border-radius:12px;background:#1b1d23;border:1px solid #343843;box-shadow:0 12px 45px #000a}
+  #project17 #name,#project17 #recover{grid-column:1/-1;width:100%;padding:12px}
+  #project17 #name{text-align:left;background:#0e1014}
+  #project17 button{min-height:44px}
+  #dock17{grid-area:3/1;display:grid;grid-template-columns:repeat(5,1fr);gap:3px;padding:2px 0;border:none}
+  #dock17 button{display:grid;justify-items:center;align-content:center;gap:3px;background:transparent;color:#b4b9c5;font-size:12px;padding:0;height:100%}
+  #dock17 button[aria-pressed=true]{background:#263022;color:#c2fa65;font-weight:600}
+  article>nav,#timeline nav,#tabs{flex:none;min-height:46px;display:flex;flex-wrap:nowrap;justify-content:flex-start;gap:3px;overflow-x:auto;overflow-y:hidden;padding:3px 6px;scrollbar-width:none}
+  article>nav::-webkit-scrollbar,#timeline nav::-webkit-scrollbar,#tabs::-webkit-scrollbar{display:none}
+  article>nav button,#timeline nav button,#tabs button,#tabs button:nth-child(4){flex:none;white-space:nowrap;min-height:39px;font-size:13px;padding:6px 9px}
+  article>nav #ratio{flex:none;width:77px;background:#25272e;padding:6px}
+  #quickText{order:0}#cropMode{order:1}#ratio{order:2}#quickAudio{order:3}#resetFrame{order:4}#cc{order:5}
+  #stage canvas{width:94%;height:91%}
+  #empty{background:#253020;color:#c2fa65;font-weight:600;padding:13px 17px}
+  #bounds i{width:17px;height:17px;border-radius:5px}
+  #bounds i:after{inset:-9px}
+  article footer{flex:none;height:66px;padding:21px 0 0;gap:2px}
+  #seek17{display:block;position:absolute;top:0;left:3%;width:94%;height:24px;accent-color:#c2fa65;margin:0;padding:0;touch-action:none}
+  #play,#home,#full{display:grid;place-items:center;padding:0;width:42px;font-size:19px}
+  #full{right:5px}
+  #clock{left:8px;font-size:10.5px;letter-spacing:-.55px;white-space:nowrap}
+  #outputMeter{right:55px;width:46px}
+  #timeline{overflow-y:auto}
+  #timeline nav{gap:4px;font-size:14px}
+  #timeline #zoom{flex:none;width:108px}
+  #lanes{grid-template-columns:65px minmax(0,1fr);min-height:194px;flex:1}
+  #trackNames{padding-left:6px}
+  #trackNames button,#tracks button{min-height:0}
+  #scroll{padding:0 9px;overflow-x:auto}
+  #ruler{touch-action:pan-y}
+  #tracks .grip{width:14px}
+  #tracks .grip:before{left:6px}
+  #textTrack .block,#audioTrack .block,#captionTrack .block{touch-action:pan-y}
+  main aside>section{flex:1;min-height:0;padding:12px;overscroll-behavior:contain}
+  main aside:last-child nav{min-height:34px;padding:5px 12px}
+  #props h3{margin:0 0 10px;overflow-wrap:anywhere}
+  #props input,#props select,#props button,#library .pair button,main aside section button{min-height:42px}
+  #props label input[type=range]{padding:4px}
+  #library #import{padding:14px}
+  #library #assets{grid-template-columns:repeat(auto-fill,minmax(110px,1fr))}
+  #toast{top:auto;bottom:max(12px,env(safe-area-inset-bottom));width:max-content;max-width:93vw;overflow-wrap:anywhere}
+  dialog[open]{max-width:96vw;max-height:95dvh;overflow:auto}
+  dialog:has(#engine14){width:min(435px,96vw);padding:14px}
+  dialog:has(#engine14)>*{flex-shrink:0}
+  #codeStudio[open],#sceneStudio[open]{width:100% !important;max-width:100%;height:100dvh !important;max-height:100dvh;border-radius:0;inset:0;padding-top:max(6px,env(safe-area-inset-top))!important;padding-bottom:max(8px,env(safe-area-inset-bottom))!important}
+  #codeStudio .csBar,#csActions{flex-wrap:wrap;gap:6px;padding:6px 9px;flex-shrink:0}
+  #codeStudio>.csBar{position:sticky;top:0;z-index:3}
+  #codeHeading{margin-right:auto}
+  #closeCode{order:-1}#codeStudio>.csBar .spacer{display:none}
+  #sketch{flex:1;max-width:100%}
+  #csBody{display:flex;flex-direction:column;min-height:0;flex:none}
+  #csBody section{overflow:visible;flex:none}
+  #csInput{height:40dvh;min-height:210px;flex:none}
+  #csStage{height:32dvh;flex:none}
+  #csSettings{grid-template-columns:1fr 1fr;gap:8px}
+  #csActions button{flex:1 1 40%}
+  #sourceCode,#lineNumbers{font-size:16px;line-height:23px}
+  #sceneStudio[open]{padding-inline:10px!important}
+  #sceneStudio .sceneGrid{min-width:0}
+  #sceneStudio button,#sceneStudio select{min-height:40px}
+  #p3code{font-size:16px}
+}
+@media(max-width:365px){
+  header .brand{font-size:15px}header .brand svg{width:20px}
+  #undo,#redo{width:31px}#export{padding-inline:9px}
+  #clock{font-size:9px}#outputMeter{width:34px}
+}
+@media(max-width:1100px) and (orientation:landscape) and (min-width:600px),(pointer:coarse) and (max-width:1250px) and (orientation:landscape) and (min-width:600px){
+  body{grid-template-columns:minmax(0,1.15fr) minmax(325px,1fr);grid-template-rows:46px 53px minmax(241px,1fr)}
+  header{grid-column:1/-1}
+  main article{grid-area:2/1/4/2}
+  #dock17{grid-area:2/2}
+  main aside,#timeline{grid-area:3/2}
+  #codeStudio #csBody{display:grid;grid-template-columns:1fr 1fr}
+  #csInput{height:65dvh}
+}
+/* Keep the transport controls consistent across phone and desktop emoji fonts. */
+#play,#home{font-size:0;display:grid;place-items:center;min-width:38px;min-height:38px}
+#play::before,#home::before{content:"";display:block;background:currentColor;width:15px;height:17px}
+#play::before{clip-path:polygon(8% 0,100% 50%,8% 100%)}
+#play.isPlaying::before{clip-path:polygon(5% 0,37% 0,37% 100%,5% 100%,5% 0,63% 0,95% 0,95% 100%,63% 100%,63% 0)}
+#home::before{clip-path:polygon(0 0,14% 0,14% 50%,100% 0,100% 100%,14% 50%,14% 100%,0 100%)}
+#play{color:#c2fa65}
+#export{display:flex;align-items:center;gap:7px;white-space:nowrap}
+@media(max-width:600px){
+  article>nav{justify-content:space-between;gap:1px;padding-inline:3px}
+  article>nav button{padding-inline:6px;font-size:12px}
+  article>nav #ratio{width:66px;font-size:14px;padding-inline:3px}
+  #cc{font-size:10px}
+  #sourceCode{min-width:0}
+  #runJS{font-size:12px}
+}
+@media(max-width:365px){
+  article>nav button{padding-inline:4px}
+  #quickAudio{font-size:0}
+  #quickAudio::after{content:"Extract";font-size:12px}
+}
+@media(max-width:600px){
+  #codeStudio>.csBar{display:grid;grid-template-columns:1fr auto auto}
+  #codeHeading{grid-column:1/3;grid-row:1}
+  #closeCode{grid-column:3;grid-row:1}
+  #sketch{width:100%}
+  #sceneStudio>div:first-child{position:sticky;top:0;background:#14171d;z-index:3}
+  #p3status{flex-basis:100%}
+}

@@ -57,7 +57,7 @@ effects.push(...reveals);
 const uid = () => crypto.randomUUID();
 const duration = (c) => (c.out - c.in) / c.speed;
 const total = () =>
-  clips.length ? clips.reduce((s, c) => s + duration(c), 0) : audioEnd();
+  clips.length ? clips.reduce((s, c) => s + duration(c), 0) : Math.max(0,...layers.map(l=>l.start+duration(l)));
 const start = (c) =>
   clips.slice(0, clips.indexOf(c)).reduce((s, x) => s + duration(x), 0);
 const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
@@ -155,7 +155,22 @@ async function readAsset(file, id = uid()) {
         g.fillRect(i, 60 - h / 2, 3, h);
       }
     } else g.drawImage(el, 0, 0, 220, 120);
+    const soundInfo={};
+    if(kind==="video"){
+      const label=$("soundState");
+      label.textContent="Reading audio from "+file.name+"…";
+      try{
+        const track=await soundtrack(file);
+        soundInfo.soundURL=URL.createObjectURL(track.wav);
+        soundInfo.soundLabel="Audio attached · Track "+track.track+" of "+track.tracks+" · "+(20*Math.log10(track.peak/32768)).toFixed(1)+" dB peak";
+      }catch(error){
+        soundInfo.soundLabel=error.message.startsWith("This file") || error.message.includes("only silence")?
+          error.message:"Using browser audio. "+error.message;
+      }
+      label.textContent=soundInfo.soundLabel;
+    }
     return {
+      ...soundInfo,
       id,
       file,
       kind,
@@ -194,6 +209,7 @@ async function ingest(files) {
     }
   }
   loading = false;
+  if (files.length && selected) window.mobilePane?.("timeline");
   if (videos.length && $("onImport").checked) {
     say("Preparing English captions…");
     for (const video of videos) {
@@ -262,10 +278,11 @@ function add(a) {
 }
 $("title").onclick = () => {
   checkpoint();
+  if (total() && time >= total() - 0.04) time = Math.max(0,total()-3);
   selected = {
     id: uid(),
     kind: "text",
-    text: "YOUR TITLE",
+    text: "Your text",
     start: time,
     in: 0,
     out: 3,
@@ -273,14 +290,15 @@ $("title").onclick = () => {
     size: 8,
     color: "#ffffff",
     x: 50,
-    y: 76,
+    y: 50,
     font: "Arial",
-    animation: "Fade",
+    animation: "None",
     background: "Off",
   };
   layers.push(selected);
-  time = Math.min(total(), time + 0.25);
   refresh();
+  focusTitle();
+  reveal(time);
 };
 function getPlayer(c) {
   const a = assets.get(c.asset);
@@ -293,15 +311,35 @@ function getPlayer(c) {
     el.onloadeddata = el.onseeked = () => {
       if (!playing) draw();
     };
-    players.set(c.id, { el });
+    const sound=a.soundURL ? new Audio(a.soundURL) : null;
+    if(sound){
+      el.muted=true;
+      sound.preload="auto";
+      sound.onloadedmetadata=()=>{if(!playing)draw()};
+    }
+    players.set(c.id, { el,sound });
   }
   return players.get(c.id).el;
 }
 function sync(c, t, active) {
-  const el = getPlayer(c);
-  if (c.kind === "image") return el;
+  const picture = getPlayer(c);
+  if (c.kind === "image") return picture;
   const p = players.get(c.id);
+  const el=p.sound || picture;
   const target = clamp(c.in + t * c.speed, 0, Math.max(0, c.out - 0.002));
+  if(p.sound){
+    picture.muted=true;
+    if(picture.readyState>=1 && !picture.seeking && Math.abs(picture.currentTime-target)>(active ? .14 : .012))
+      picture.currentTime=target;
+    picture.playbackRate=c.speed;
+    if(!active)picture.pause();
+    else if(picture.paused && !p.picturePending && !(picture.ended && target>=picture.duration-.08)){
+      p.picturePending=true;
+      picture.play().catch(e=>{
+        if(e.name!=="AbortError"){say("Video playback failed.");if(!recorder)pause()}
+      }).finally(()=>p.picturePending=false);
+    }
+  }
   if (
     el.readyState >= 1 &&
     Math.abs(el.currentTime - target) > (active ? 0.18 : 0.012) &&
@@ -309,16 +347,15 @@ function sync(c, t, active) {
   )
     el.currentTime = target;
   if (active) {
-    if (recorder && !p.node) {
+    if (audio?.state === "running" && !p.node) {
       p.node = audio.createMediaElementSource(el);
       p.gain = audio.createGain();
       p.node.connect(p.gain);
-      p.gain.connect(audio.destination);
-      p.gain.connect(mix);
+      p.gain.connect(monitorBus);
     }
     let gain = c.muted
       ? 0
-      : (c.volume / 100) *
+      : ((c.volume ?? 100) / 100) *
         Math.max(
           0,
           Math.min(
@@ -343,7 +380,7 @@ function sync(c, t, active) {
       p.gain.gain.value = gain;
     } else el.volume = clamp(gain, 0, 1);
     el.playbackRate = c.speed;
-    if (el.paused && !p.pending && !p.failed) {
+    if (el.paused && !p.pending && !p.failed && !(el.ended && target>=el.duration-.08)) {
       p.pending = true;
       el.play()
         .catch((e) => {
@@ -359,7 +396,7 @@ function sync(c, t, active) {
     if (
       c.kind === "video" &&
       !c.muted &&
-      !p.warned &&
+      !p.sound && !p.warned &&
       t > 0.6 &&
       el.readyState >= 3 &&
       el.webkitAudioDecodedByteCount === 0 &&
@@ -369,11 +406,11 @@ function sync(c, t, active) {
       say("No supported audio detected. Try AAC or Opus audio.");
     }
   } else el.pause();
-  return el;
+  return picture;
 }
 function paint(c, el, w, h, extraBlur = 0, ctx = canvas.getContext("2d")) {
-  const W = el.videoWidth || el.naturalWidth || el.width,
-    H = el.videoHeight || el.naturalHeight || el.height;
+  const W = el.videoWidth || el.naturalWidth || el.displayWidth || el.width,
+    H = el.videoHeight || el.naturalHeight || el.displayHeight || el.height;
   if (!W || (c.kind === "video" && el.readyState < 2)) return;
   const flip = c.rotation % 180 !== 0;
   let k =
@@ -388,6 +425,7 @@ function paint(c, el, w, h, extraBlur = 0, ctx = canvas.getContext("2d")) {
   if (!c.overlay && ctx.globalAlpha === 1) ctx.fillRect(0, 0, w, h);
   transformClip(ctx, c, w, h);
   ctx.rotate((c.rotation * Math.PI) / 180);
+  if (c.brightness!==100 || c.saturation!==100 || c.contrast!==100 || c.hue || c.blur || extraBlur || filters[c.filter]) {
   ctx.filter =
     "brightness(" +
     c.brightness +
@@ -401,6 +439,7 @@ function paint(c, el, w, h, extraBlur = 0, ctx = canvas.getContext("2d")) {
     ((c.blur + extraBlur) * Math.min(w, h)) / 720 +
     "px)";
   ctx.filter += " " + (filters[c.filter] || "");
+  }
   ctx.globalAlpha *= (c.opacity ?? 100) / 100;
   if (c.flip === "Horizontal") ctx.scale(-1, 1);
   if (c.flip === "Vertical") ctx.scale(1, -1);
@@ -419,7 +458,16 @@ function paint(c, el, w, h, extraBlur = 0, ctx = canvas.getContext("2d")) {
     ctx.clip();
   }
   if (c.matte && c.matte !== "Off") el = maskFrame(c, el, W, H);
-  ctx.drawImage(el, (-W * k) / 2, (-H * k) / 2, W * k, H * k);
+  const box = [W*k,H*k];
+  if (ctx.canvas === canvas && !playing) rememberBounds(c,ctx,box);
+  if (c.crop) {
+    const [left,top,right,bottom] = c.crop;
+    ctx.beginPath();
+    ctx.rect((left-.5)*box[0],(top-.5)*box[1],(right-left)*box[0],(bottom-top)*box[1]);
+    ctx.clip();
+  }
+  if(typeof Mediabunny!=="undefined" && el instanceof Mediabunny.VideoSample) el.draw(ctx,-W*k/2,-H*k/2,W*k,H*k);
+  else ctx.drawImage(el, (-W * k) / 2, (-H * k) / 2, W * k, H * k);
   ctx.restore();
 }
 // The outgoing frame holds during the incoming clip's entrance. Cuts never shorten the edit.
@@ -615,6 +663,7 @@ function transition(
   ctx.restore();
 }
 function draw() {
+  previewRects.clear();
   const w = canvas.width,
     h = canvas.height;
   ctx.fillStyle = "#070709";
@@ -656,7 +705,9 @@ function draw() {
     } else renderTitle(l, local, w, h);
   }
   for (const [id, p] of players)
-    if (!live.has(id) && !p.el.paused) p.el.pause();
+    if (!live.has(id)) {p.el.pause();p.sound?.pause()}
+  updateFrame();
+  window.mobileClock?.();
   $("clock").textContent = stamp(time) + " / " + stamp(total());
   $("needle").style.left = time * +$("zoom").value + "px";
   if (playing) {
@@ -664,20 +715,27 @@ function draw() {
       pos = time * +$("zoom").value;
     if (pos > sc.scrollLeft + sc.clientWidth - 30 || pos < sc.scrollLeft)
       sc.scrollLeft = pos - 50;
-    $("progress").value = time / total();
+    $("progress").value = time / (total()+3);
   }
 }
 function pause() {
+  const wasPlaying=playing;
   previewEnd = Infinity;
   playing = false;
   $("play").textContent = "▶︎";
-  for (const p of players.values()) p.el.pause();
+  $("play").classList.remove("isPlaying");
+  for (const p of players.values()) {p.el.pause();p.sound?.pause()}
   cancelAnimationFrame(last);
+  if(wasPlaying && !recorder) draw();
 }
 function setupAudio() {
   if (audio) return;
   audio = new AudioContext();
   mix = audio.createMediaStreamDestination();
+  monitorBus = audio.createAnalyser();
+  monitorBus.fftSize = 1024;
+  monitorBus.connect(audio.destination);
+  monitorBus.connect(mix);
   // Keep timestamps advancing even before the first audible source starts.
   const silence = audio.createConstantSource();
   silence.offset.value = 0;
@@ -690,16 +748,18 @@ async function play() {
   if (playing) return pause();
   if (time >= total() - 0.001) time = 0;
   for (const p of players.values()) p.failed = false;
-  if (recorder) await audio.resume();
+  setupAudio();
+  if (audio.state !== "running") await audio.resume();
   playing = true;
   $("play").textContent = "Ⅱ";
+  $("play").classList.add("isPlaying");
   const origin = performance.now() - time * 1000;
   function tick() {
     time = Math.min(total(), previewEnd, (performance.now() - origin) / 1000);
     draw();
     if (time >= Math.min(total(), previewEnd)) {
       pause();
-      if (recorder?.state === "recording") recorder.stop();
+      if (recorder?.state === "recording") gmxEnd.playLive();
     } else last = requestAnimationFrame(tick);
   }
   tick();
@@ -818,7 +878,7 @@ function timeline() {
   laneControls(rows);
   $("match").disabled = clips.at(-1)?.kind !== "image" || !audioEnd();
   updateMute();
-  $("empty").hidden = !!clips.length;
+  $("empty").hidden = !!clips.length || layers.some(l=>l.kind==="text" || l.overlay);
   $("empty").textContent = total()
     ? "Audio only · Add visuals"
     : "＋ Add your first clip";
@@ -859,6 +919,11 @@ function inspect() {
   const h = document.createElement("h3");
   h.textContent = assets.get(c.asset)?.file.name || "Text overlay";
   panel.append(h);
+  if(c.kind==="video" && assets.get(c.asset)?.soundLabel){
+    const details=document.createElement("small");
+    details.textContent=assets.get(c.asset).soundLabel;
+    panel.append(details);
+  }
   if (c.sketch) panel.append(button("</> Edit code", () => openStudio(c)));
   const divider = () => panel.append(document.createElement("hr"));
   function field(key, name, type, min, max, step = 0.01) {
@@ -932,7 +997,16 @@ function inspect() {
         }),
       );
     panel.append(rates);
-    slider("volume", "Volume", 0, 100);
+    slider("volume", "Volume %", 0, 400);
+    const vol=panel.lastElementChild, range=vol.querySelector("input");
+    const readout=document.createElement("span");
+    vol.firstChild.textContent="Volume ";
+    vol.insertBefore(readout,range);
+    const readVolume=()=>readout.textContent=range.value+"%";
+    range.addEventListener("input",readVolume); readVolume();
+    panel.insertBefore(vol,h.nextSibling);
+    if(c.kind==="video") panel.insertBefore(button("Extract audio",()=>selectedSound(false)),vol.nextSibling);
+    else panel.insertBefore(button("Save WAV",()=>selectedSound(true)),vol.nextSibling);
     field("duck", "Duck on captions", ["Off", "On"]);
     num("fadeIn", "Fade in (s)", 0, 60, 0.1);
     num("fadeOut", "Fade out (s)", 0, 60, 0.1);
@@ -941,7 +1015,13 @@ function inspect() {
   if (c.kind === "image" && clips.at(-1) === c && audioEnd())
     panel.append(button("Match audio", matchAudio));
   if (c.kind === "text") {
-    field("text", "Caption", "text");
+    field("text", c.caption ? "Caption" : "Text", "text");
+    const editor=panel.lastElementChild;
+    editor.className="typeHere";
+    const entry=editor.querySelector("input");
+    entry.placeholder="Type here";
+    entry.onkeydown=e=>{if(e.key==="Enter")entry.blur()};
+    panel.insertBefore(editor,h.nextSibling);
     field("style", "Style", Object.keys(styles));
     field("font", "Font", typefaces);
     field("color", "Color", "color");
@@ -1016,7 +1096,7 @@ function inspect() {
     }
     panel.append(sectionName("Transform"));
     field("fit", "Frame", ["Contain", "Cover"]);
-    slider("scale", "Zoom", 20, 350);
+    slider("scale", "Zoom", 5, 800);
     slider("x", "Horizontal", -100, 100);
     slider("y", "Vertical", -100, 100);
     field("rotation", "Rotate", [0, 90, 180, 270]);
@@ -1126,10 +1206,27 @@ window.onkeydown = (e) => {
     draw();
   }
 };
-function download(blob, ext) {
+// A session tag separates browser tabs and restarts. The serial also covers
+// consecutive downloads within the same clock tick.
+const exportSession = crypto.randomUUID().slice(0, 8);
+let exportNumber = 0;
+function exportFilename(ext, label = "") {
+  const now = new Date();
+  const pad = n => String(n).padStart(2, "0");
+  const date = [now.getFullYear(), pad(now.getMonth()+1), pad(now.getDate())].join("-");
+  const clock = [now.getHours(), now.getMinutes(), now.getSeconds()].map(pad).join("");
+  const clean = (value, limit) => Array.from(value.normalize("NFC")
+    .replace(/[^\p{L}\p{M}\p{N}_-]+/gu, "-")).slice(0, limit).join("")
+    .replace(/^[-_]+|[-_]+$/g, "");
+  const project = clean($("name").value, 42) || "Project";
+  const serial = String(++exportNumber).padStart(3, "0");
+  return ["GMXStudio", project, clean(label, 20), date, clock, serial, exportSession]
+    .filter(Boolean).join("_") + "." + ext;
+}
+function download(blob, ext, label = "") {
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
-  a.download = ($("name").value.trim() || "GMX") + "." + ext;
+  a.download = exportFilename(ext, label);
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 60000);
 }
@@ -1203,7 +1300,7 @@ $("project").onchange = async (e) => {
       )
         throw Error();
     }
-    for (const a of assets.values()) URL.revokeObjectURL(a.url);
+    for (const a of assets.values()) {URL.revokeObjectURL(a.url);if(a.soundURL)URL.revokeObjectURL(a.soundURL)}
     assets.clear();
     players.clear();
     past = [];
@@ -1237,26 +1334,30 @@ for (const [label, mime] of formats) {
 $("export").onclick = () => {
   if (mic) return say("Stop recording first");
   if (loading) return say("Wait for import to finish");
-  if (!clips.length) return say("Add a video or image first");
+  if (!clips.length && !layers.some(l=>l.kind==="text")) return say("Add video, text or an image first");
   if (!$("format").length) return say("Please open in a recent Edge or Chrome");
   pause();
   $("progress").value = 0;
   modal.showModal();
+  exportHint();
 };
 let aborted = false;
 function finish() {
+  gmxEnd.reset();
   pause();
-  // A MediaElementSource permanently redirects the element. Recreate it for native preview.
+  // Release element sources when closing the render session.
   for (const [id, p] of players)
     if (p.node) {
       p.node.disconnect();
       p.gain.disconnect();
+      if(p.sound){p.sound.onloadedmetadata=null;p.sound.removeAttribute("src");p.sound.load()}
       p.el.onloadeddata = p.el.onseeked = null;
       p.el.removeAttribute("src");
       p.el.load();
       players.delete(id);
     }
   recorder = null;
+  $("engine14").disabled=false; $("preset14").disabled=false;
   modal.close();
   resize();
   draw();
@@ -1264,8 +1365,9 @@ function finish() {
 }
 $("cancel").onclick = () => {
   aborted = true;
+  $("renderState").textContent="Cancelling…";
   if (recorder?.state === "recording") recorder.stop();
-  else if (!$("render").disabled) modal.close();
+  else if (!$("format").disabled) modal.close();
 };
 modal.oncancel = (e) => {
   e.preventDefault();
@@ -1275,9 +1377,23 @@ $("render").onclick = async () => {
   aborted = false;
   $("render").disabled = $("format").disabled = $("res").disabled = true;
   try {
+    $("engine14").disabled=$("preset14").disabled=true;
+    await fontReady;
+    if ($("engine14").value==="auto") {
+      const before=time;
+      let done=false,reason="";
+      try {await fastExport();done=true}
+      catch(e){reason=e.message;console.warn("Fast export:",e)}
+      finally {time=before}
+      if(done||aborted){finish();return}
+      if($("format").selectedOptions[0]?.dataset.offline || !window.MediaRecorder || !MediaRecorder.isTypeSupported($("format").value)){
+        finish();say(reason+" Try WebM.");return;
+      }
+      $("renderState").textContent=reason+" Using real-time export. Keep this tab visible.";
+      $("progress").value=0;
+    }
     setupAudio();
     await audio.resume();
-    await fontReady;
     if ([...clips, ...layers].some((c) => c.matte?.startsWith("AI"))) {
       try {
         if (maskFault) throw Error();
@@ -1297,22 +1413,30 @@ $("render").onclick = async () => {
         (l) => (l.kind === "audio" || l.kind === "video") && !l.start,
       ),
     ];
-    for (const c of first) {
+    for (const c of first.filter(Boolean)) {
       const el = sync(c, 0, false);
       if (c.kind !== "image") {
         if (el.readyState < 2) await ready(el, "loadeddata");
         if (el.seeking) await ready(el, "seeked");
+        const sound=players.get(c.id)?.sound;
+        if(sound){
+          if(sound.readyState<2)await ready(sound,"loadeddata");
+          sync(c,0,false);
+          if(sound.seeking)await ready(sound,"seeked");
+        }
       }
     }
     if (aborted) return finish();
     draw();
+    await gmxEnd.prepare();
+    if(aborted)return finish();
     const stream = canvas.captureStream(30);
     stream.addTrack(mix.stream.getAudioTracks()[0]);
     const parts = [],
       mimeType = $("format").value;
     recorder = new MediaRecorder(stream, {
       mimeType,
-      videoBitsPerSecond: +$("res").value === 2160 ? 32000000 : 8500000,
+      videoBitsPerSecond: exportBitrate(),
     });
     recorder.ondataavailable = (e) => {
       if (e.data.size) parts.push(e.data);

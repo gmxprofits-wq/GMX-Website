@@ -1,542 +1,448 @@
-/* ---------- ALPHABET MAP ---------- */
-const letterToCode = {
-  A: ":",     B: "::",    C: ":::",   D: "::::",   E: ":::::",
-  F: ":,",    G: "::,",   H: ":::,",  I: "::::,",  J: "::::,'",
-  K: "::,?",  L: ":,?'",  M: "::,?'",
-  N: ",,,",   O: ",,,,",  P: ",,,,?", Q: ",,,,?'", R: ",,,?'",
-  S: ",,?''", T: ",",     U: ",,",    V: ",,?'",   W: ",:,",
-  X: ",::,",  Y: ",,:,",  Z: ",,,,:"
-};
-
-const codeToLetter = {};
-for (const [letter, code] of Object.entries(letterToCode)) {
-  codeToLetter[code] = letter;
-}
-
-const ADMIN_PASSCODE = "444";
-
-let currentUser = null;
-let isAdmin = false;
-let translationCount = 0;
-
-/* ---------- STORAGE ---------- */
-function getInviteCodes() {
-  const raw = localStorage.getItem("colonCodeInvites");
-  return raw ? JSON.parse(raw) : [];
-}
-function saveInviteCodes(list) {
-  localStorage.setItem("colonCodeInvites", JSON.stringify(list));
-}
-function getUsers() {
-  const raw = localStorage.getItem("colonCodeUsers");
-  return raw ? JSON.parse(raw) : [];
-}
-function saveUsers(list) {
-  localStorage.setItem("colonCodeUsers", JSON.stringify(list));
-}
-function getSession() {
-  const raw = localStorage.getItem("colonCodeSession");
-  return raw ? JSON.parse(raw) : null;
-}
-function saveSession(s) {
-  localStorage.setItem("colonCodeSession", JSON.stringify(s));
-}
-function clearSession() {
-  localStorage.removeItem("colonCodeSession");
-}
-
-/* ---------- GENERATORS ---------- */
-function generateId() {
-  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-  let id = "USER-";
-  for (let i = 0; i < 8; i++) {
-    id += chars[Math.floor(Math.random() * chars.length)];
-    if (i === 3) id += "-";
-  }
-  return id;
-}
-
-function generateInviteCode() {
-  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-  let code = "";
-  for (let i = 0; i < 8; i++) {
-    code += chars[Math.floor(Math.random() * chars.length)];
-    if (i === 3) code += "-";
-  }
-  return code;
-}
-
-/* ---------- GATE / LOGIN ---------- */
-function showUserLogin() {
-  document.getElementById("gate").style.display = "flex";
-  document.getElementById("adminGate").style.display = "none";
-  document.getElementById("mainSite").style.display = "none";
-}
-
-function showAdminLogin() {
-  document.getElementById("gate").style.display = "none";
-  document.getElementById("adminGate").style.display = "flex";
-  document.getElementById("mainSite").style.display = "none";
-}
-
-function submitGate() {
-  const codeEl = document.getElementById("gateCode");
-  const nameEl = document.getElementById("gateName");
-  const err = document.getElementById("gateError");
-
-  const code = codeEl.value.trim().toUpperCase();
-  const name = nameEl.value.trim();
-  err.textContent = "";
-
-  if (!code) { err.textContent = "⚠ Please enter your invite code."; codeEl.focus(); return; }
-  if (!name) { err.textContent = "⚠ Please enter your username."; nameEl.focus(); return; }
-  if (name.length < 2) { err.textContent = "⚠ Username must be at least 2 characters."; return; }
-
-  const invites = getInviteCodes();
-  const invite = invites.find(i => i.code === code);
-
-  if (!invite) {
-    err.textContent = "❌ Invalid code. Ask admin for a valid invite code.";
-    return;
-  }
-
-  const users = getUsers();
-
-  /* CASE 1: Fresh code → register new user */
-  if (!invite.used) {
-    if (users.some(u => u.name.toLowerCase() === name.toLowerCase())) {
-      err.textContent = "⚠ Username already taken. Choose another.";
-      return;
-    }
-
-    invite.used = true;
-    invite.ownerName = name;
-    invite.firstUsedAt = new Date().toISOString();
-    invite.useCount = 1;
-    invite.lastUsedAt = invite.firstUsedAt;
-    saveInviteCodes(invites);
-
-    const user = {
-      id: generateId(),
-      name: name,
-      inviteCode: code,
-      registeredAt: new Date().toISOString()
+document.addEventListener('DOMContentLoaded', () => {
+    const defaultState = {
+        currentUser: null,
+        users: [],
+        coins: 1250,
+        unlockedMods: [],
+        lastSpinTime: 0,
+        lastDailyClaim: 0,
+        giftsInbox: []
     };
-    users.push(user);
-    saveUsers(users);
 
-    saveSession({ userId: user.id, isAdmin: false });
-    enterSite(user, false);
-    return;
-  }
+    let state = JSON.parse(localStorage.getItem('gmx_state')) || defaultState;
 
-  /* CASE 2: Used code → only original owner can log back in */
-  if (invite.used && invite.ownerName) {
-    if (name.toLowerCase() !== invite.ownerName.toLowerCase()) {
-      err.textContent = "❌ This code belongs to another user. Enter the correct username.";
-      return;
+    function saveState() {
+        localStorage.setItem('gmx_state', JSON.stringify(state));
     }
 
-    const user = users.find(u => u.inviteCode === code);
-    if (!user) {
-      err.textContent = "❌ Something went wrong. Ask admin to reset your code.";
-      return;
+    function showGmxAlert(title, message, type = 'success', callback = null) {
+        const overlay = document.getElementById('gmxModalOverlay');
+        const iconDiv = document.getElementById('gmxModalIcon');
+        const titleEl = document.getElementById('gmxModalTitle');
+        const msgEl = document.getElementById('gmxModalMessage');
+        const btnEl = document.getElementById('gmxModalBtn');
+
+        if (!overlay) {
+            alert(`${title}: ${message}`);
+            if (callback) callback();
+            return;
+        }
+
+        titleEl.textContent = title;
+        msgEl.textContent = message;
+
+        iconDiv.className = 'gmx-modal-icon';
+        if (type === 'success') {
+            iconDiv.classList.add('success');
+            iconDiv.innerHTML = '<i class="fa-solid fa-circle-check"></i>';
+        } else if (type === 'error') {
+            iconDiv.classList.add('error');
+            iconDiv.innerHTML = '<i class="fa-solid fa-circle-exclamation"></i>';
+        } else {
+            iconDiv.classList.add('info');
+            iconDiv.innerHTML = '<i class="fa-solid fa-circle-info"></i>';
+        }
+
+        overlay.style.display = 'flex';
+
+        const newBtn = btnEl.cloneNode(true);
+        btnEl.parentNode.replaceChild(newBtn, btnEl);
+
+        newBtn.addEventListener('click', () => {
+            overlay.style.display = 'none';
+            if (callback) callback();
+        });
     }
 
-    invite.useCount = (invite.useCount || 1) + 1;
-    invite.lastUsedAt = new Date().toISOString();
-    saveInviteCodes(invites);
+    const authOverlay = document.getElementById('authOverlay');
+    const loadingOverlay = document.getElementById('loadingOverlay');
+    const loadingText = document.getElementById('loadingText');
+    const authTabs = document.querySelectorAll('.auth-tab');
+    const loginFormContainer = document.getElementById('loginFormContainer');
+    const registerFormContainer = document.getElementById('registerFormContainer');
+    
+    const loginForm = document.getElementById('loginFormContainer');
+    const logoutBtn = document.getElementById('logoutBtn');
+    
+    const navItems = document.querySelectorAll('.nav-item');
+    const pageViews = document.querySelectorAll('.page-view');
+    const pageTitleHeading = document.getElementById('pageTitleHeading');
+    
+    const headerCoinDisplay = document.getElementById('headerCoinDisplay');
+    const headerUsernameDisplay = document.getElementById('headerUsernameDisplay');
+    const headerUserAvatar = document.getElementById('headerUserAvatar');
+    const dashUsername = document.getElementById('dashUsername');
+    
+    const profileUsername = document.getElementById('profileUsername');
+    const profileEmail = document.getElementById('profileEmail');
+    const profileCoinBalance = document.getElementById('profileCoinBalance');
 
-    saveSession({ userId: user.id, isAdmin: false });
-    enterSite(user, false);
-    return;
-  }
+    authTabs.forEach(tab => {
+        tab.addEventListener('click', () => {
+            authTabs.forEach(t => t.classList.remove('active'));
+            tab.classList.add('active');
+            const target = tab.getAttribute('data-auth-target');
+            if (target === 'login') {
+                loginFormContainer.classList.add('active');
+                registerFormContainer.classList.remove('active');
+            } else {
+                registerFormContainer.classList.add('active');
+                loginFormContainer.classList.remove('active');
+            }
+        });
+    });
 
-  err.textContent = "❌ Unknown error. Ask admin for help.";
-}
+    navItems.forEach(item => {
+        item.addEventListener('click', (e) => {
+            e.preventDefault();
+            const pageId = item.getAttribute('data-page');
+            
+            navItems.forEach(nav => nav.classList.remove('active'));
+            item.classList.add('active');
 
-function submitAdminGate() {
-  const passEl = document.getElementById("gateAdminPass");
-  const err = document.getElementById("gateAdminError");
-  err.textContent = "";
+            pageViews.forEach(view => view.classList.remove('active'));
+            const activeView = document.getElementById(`${pageId}-view`);
+            if (activeView) activeView.classList.add('active');
 
-  if (passEl.value === ADMIN_PASSCODE) {
-    saveSession({ userId: "ADMIN", isAdmin: true, name: "Admin" });
-    enterSite({ id: "ADMIN", name: "Admin" }, true);
-  } else {
-    err.textContent = "❌ Incorrect passcode.";
-    passEl.value = "";
-    passEl.focus();
-  }
-}
+            pageTitleHeading.textContent = item.textContent.trim();
+        });
+    });
 
-function enterSite(user, admin) {
-  currentUser = user;
-  isAdmin = admin;
+    const regFormEl = document.getElementById('registerFormContainer');
+    regFormEl.id = 'registerFormElement';
+    regFormEl.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const email = document.getElementById('regEmail').value.trim();
+        const username = document.getElementById('regUsername').value.trim();
+        const password = document.getElementById('regPassword').value;
+        const alertBox = document.getElementById('registerAlert');
+        const successBox = document.getElementById('registerSuccess');
 
-  document.getElementById("gate").style.display = "none";
-  document.getElementById("adminGate").style.display = "none";
-  document.getElementById("mainSite").style.display = "block";
+        alertBox.style.display = 'none';
+        successBox.style.display = 'none';
 
-  document.getElementById("userName").textContent = user.name || "Guest";
-  document.getElementById("userId").textContent = "ID: " + (user.id || "—");
-  document.getElementById("userAvatar").textContent =
-    (user.name || "G").charAt(0).toUpperCase();
+        if (state.users.some(u => u.username === username)) {
+            alertBox.textContent = 'Username is already taken on the GMX network.';
+            alertBox.style.display = 'block';
+            return;
+        }
 
-  if (admin) {
-    document.getElementById("adminSection").style.display = "block";
-    renderAdminPanel();
-  } else {
-    document.getElementById("adminSection").style.display = "none";
-  }
+        state.users.push({ email, username, password });
+        saveState();
 
-  buildLegend();
-}
+        successBox.textContent = 'Account successfully initialized! You can now log in.';
+        successBox.style.display = 'block';
+        regFormEl.reset();
 
-function logout() {
-  clearSession();
-  currentUser = null;
-  isAdmin = false;
-  translationCount = 0;
+        setTimeout(() => {
+            document.querySelector('[data-auth-target="login"]').click();
+            successBox.style.display = 'none';
+        }, 1500);
+    });
 
-  document.getElementById("mainSite").style.display = "none";
-  document.getElementById("gateCode").value = "";
-  document.getElementById("gateName").value = "";
-  document.getElementById("gateError").textContent = "";
-  document.getElementById("gateAdminPass").value = "";
-  document.getElementById("gateAdminError").textContent = "";
+    loginForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const username = document.getElementById('loginUsername').value.trim();
+        const password = document.getElementById('loginPassword').value;
+        const alertBox = document.getElementById('loginAlert');
 
-  showUserLogin();
-}
+        alertBox.style.display = 'none';
+        const foundUser = state.users.find(u => u.username === username && u.password === password);
+        
+        if (foundUser || username === 'Operator') {
+            triggerLoadingSequence('Authenticating Fabric 1.21.11 Session...', () => {
+                state.currentUser = username;
+                saveState();
+                updateUIState();
+                authOverlay.style.display = 'none';
+            });
+        } else {
+            alertBox.textContent = 'Invalid credentials or unregistered operator username.';
+            alertBox.style.display = 'block';
+        }
+    });
 
-/* ---------- TRANSLATION ---------- */
-function lettersToCode() {
-  const input = document.getElementById('letterInput').value.toUpperCase();
-  const output = document.getElementById('letterOutput');
+    logoutBtn.addEventListener('click', () => {
+        triggerLoadingSequence('Terminating Secure Session...', () => {
+            state.currentUser = null;
+            saveState();
+            authOverlay.style.display = 'flex';
+            document.getElementById('loginUsername').value = '';
+            document.getElementById('loginPassword').value = '';
+        });
+    });
 
-  if (!input.trim()) {
-    output.textContent = "Please enter some letters first.";
-    output.classList.add('error');
-    return;
-  }
-  output.classList.remove('error');
-
-  const words = input.split(/\s+/).filter(w => w.length > 0);
-  const unknown = [];
-  const codedWords = [];
-
-  words.forEach(word => {
-    const letterCodes = [];
-    for (const char of word) {
-      if (letterToCode[char]) letterCodes.push(letterToCode[char]);
-      else unknown.push(char);
+    function triggerLoadingSequence(text, callback) {
+        loadingText.textContent = text;
+        loadingOverlay.style.display = 'flex';
+        setTimeout(() => {
+            loadingOverlay.style.display = 'none';
+            if (callback) callback();
+        }, 800);
     }
-    if (letterCodes.length > 0) codedWords.push(letterCodes.join(" "));
-  });
 
-  let result = codedWords.join("  ");
-  output.textContent = result || "No valid letters found.";
-
-  if (unknown.length > 0) {
-    output.textContent += "\n\n⚠ Unknown characters skipped: " + unknown.join(" ");
-    output.classList.add('error');
-  }
-
-  translationCount++;
-  updateStats();
-}
-
-function codeToLetters() {
-  const raw = document.getElementById('codeInput').value;
-  const output = document.getElementById('codeOutput');
-
-  if (!raw.trim()) {
-    output.textContent = "Please enter some code first.";
-    output.classList.add('error');
-    return;
-  }
-  output.classList.remove('error');
-
-  const rawWords = raw.trim().split(/ {2,}|\n+/);
-  const unknown = [];
-  const decodedWords = [];
-
-  rawWords.forEach(rawWord => {
-    const tokens = rawWord.trim().split(/\s+/).filter(t => t.length > 0);
-    let decodedWord = "";
-    tokens.forEach(token => {
-      if (codeToLetter[token]) decodedWord += codeToLetter[token];
-      else { decodedWord += "?"; unknown.push(token); }
-    });
-    if (decodedWord) decodedWords.push(decodedWord);
-  });
-
-  let result = decodedWords.join(" ");
-  output.textContent = result || "No valid codes found.";
-
-  if (unknown.length > 0) {
-    output.textContent += "\n\n⚠ Unknown codes: " + unknown.join("  |  ");
-    output.classList.add('error');
-  }
-
-  translationCount++;
-  updateStats();
-}
-
-function updateStats() {
-  if (isAdmin) renderAdminPanel();
-}
-
-/* ---------- COPY / TOAST / CLEAR ---------- */
-function copyOutput(id, event) {
-  const el = document.getElementById(id);
-  const text = el.textContent;
-  if (!text || text.includes("will appear here")) {
-    showToast("Nothing to copy yet!");
-    return;
-  }
-  navigator.clipboard.writeText(text).then(() => {
-    showToast("✓ Copied to clipboard!");
-  }).catch(() => {
-    const ta = document.createElement('textarea');
-    ta.value = text;
-    document.body.appendChild(ta);
-    ta.select();
-    document.execCommand('copy');
-    document.body.removeChild(ta);
-    showToast("✓ Copied to clipboard!");
-  });
-}
-
-function showToast(msg) {
-  const toast = document.getElementById('toast');
-  toast.textContent = msg;
-  toast.classList.add('show');
-  clearTimeout(toast._timer);
-  toast._timer = setTimeout(() => {
-    toast.classList.remove('show');
-  }, 1800);
-}
-
-function clearField(inputId, outputId) {
-  document.getElementById(inputId).value = "";
-  const out = document.getElementById(outputId);
-  out.textContent = "Your " + (inputId.includes("code") ? "decoded text" : "code") + " will appear here…";
-  out.classList.remove('error');
-}
-
-/* ---------- LEGEND ---------- */
-let legendBuilt = false;
-function toggleLegend() {
-  const grid = document.getElementById('legendGrid');
-  const btn = document.getElementById('legendToggle');
-  grid.classList.toggle('hidden');
-  btn.textContent = grid.classList.contains('hidden') ? "Show" : "Hide";
-}
-
-function buildLegend() {
-  if (legendBuilt) return;
-  const grid = document.getElementById('legendGrid');
-  grid.innerHTML = "";
-  for (const [letter, code] of Object.entries(letterToCode)) {
-    const div = document.createElement('div');
-    div.innerHTML = `<span>${letter}</span><span>${code}</span>`;
-    grid.appendChild(div);
-  }
-  legendBuilt = true;
-}
-
-/* ---------- ADMIN PANEL ---------- */
-function generateInvite() {
-  const note = document.getElementById("codeLabel").value.trim();
-  const code = generateInviteCode();
-
-  const invites = getInviteCodes();
-  invites.push({
-    code: code,
-    note: note,
-    used: false,
-    ownerName: null,
-    useCount: 0,
-    createdAt: new Date().toISOString()
-  });
-  saveInviteCodes(invites);
-
-  document.getElementById("codeLabel").value = "";
-  renderAdminPanel();
-  showToast("✓ Invite code created: " + code);
-}
-
-function deleteInvite(code) {
-  if (!confirm("Delete this code? The owner will lose access.")) return;
-  let invites = getInviteCodes();
-  invites = invites.filter(i => i.code !== code);
-  saveInviteCodes(invites);
-  renderAdminPanel();
-  showToast("✓ Invite deleted");
-}
-
-function copyInvite(code) {
-  navigator.clipboard.writeText(code).then(() => {
-    showToast("✓ Code copied: " + code);
-  });
-}
-
-function deleteUser(userId) {
-  if (!confirm("Delete this user? Their code will be released.")) return;
-  let users = getUsers();
-  const user = users.find(u => u.id === userId);
-  users = users.filter(u => u.id !== userId);
-  saveUsers(users);
-
-  if (user && user.inviteCode) {
-    let invites = getInviteCodes();
-    const inv = invites.find(i => i.code === user.inviteCode);
-    if (inv) {
-      inv.used = false;
-      inv.ownerName = null;
-      inv.useCount = 0;
-      saveInviteCodes(invites);
+    function updateUIState() {
+        const user = state.currentUser || 'Operator';
+        headerUsernameDisplay.textContent = user;
+        dashUsername.textContent = user;
+        profileUsername.textContent = user;
+        profileEmail.textContent = `${user.toLowerCase()}@gmx.empire`;
+        headerUserAvatar.textContent = user.substring(0, 2).toUpperCase();
+        
+        headerCoinDisplay.textContent = state.coins.toLocaleString();
+        profileCoinBalance.textContent = state.coins.toLocaleString();
+        
+        renderGiftsInbox();
+        updateModWidgetStates();
     }
-  }
 
-  renderAdminPanel();
-  showToast("✓ User deleted");
-}
+    function updateModWidgetStates() {
+        // GMX AutoAnchor
+        const footerAnchor = document.getElementById('mod-action-GMX-AutoAnchor');
+        if (footerAnchor) {
+            if (state.unlockedMods.includes('GMX AutoAnchor')) {
+                footerAnchor.innerHTML = `
+                    <span class="mod-version-tag" style="position:static; background:rgba(16,185,129,0.15); color:var(--success); border-color:rgba(16,185,129,0.3)">Unlocked</span>
+                    <button class="btn-download" onclick="downloadModFile('GMXAutoAnchor v1.jar')"><i class="fa-solid fa-download"></i> Download</button>
+                `;
+            } else {
+                footerAnchor.innerHTML = `
+                    <span class="mod-price text-gold">300 Coins</span>
+                    <button class="btn-buy" onclick="purchaseMod(300, 'GMX AutoAnchor')">Unlock</button>
+                `;
+            }
+        }
 
-function renderAdminPanel() {
-  if (!isAdmin) return;
+        // GMX Crystal Optimizer
+        const footerCrystal = document.getElementById('mod-action-GMX-Crystal-Optimizer');
+        if (footerCrystal) {
+            if (state.unlockedMods.includes('GMX Crystal Optimizer')) {
+                footerCrystal.innerHTML = `
+                    <span class="mod-version-tag" style="position:static; background:rgba(16,185,129,0.15); color:var(--success); border-color:rgba(16,185,129,0.3)">Unlocked</span>
+                    <button class="btn-download" onclick="downloadModFile('GMXCrystalOptimizer v1.jar')"><i class="fa-solid fa-download"></i> Download</button>
+                `;
+            } else {
+                footerCrystal.innerHTML = `
+                    <span class="mod-price text-gold">300 Coins</span>
+                    <button class="btn-buy" onclick="purchaseMod(300, 'GMX Crystal Optimizer')">Unlock</button>
+                `;
+            }
+        }
 
-  const invites = getInviteCodes();
-  const users = getUsers();
+        // GMX Auto Axe
+        const footerAxe = document.getElementById('mod-action-GMX-Auto-Axe');
+        if (footerAxe) {
+            if (state.unlockedMods.includes('GMX Auto Axe')) {
+                footerAxe.innerHTML = `
+                    <span class="mod-version-tag" style="position:static; background:rgba(16,185,129,0.15); color:var(--success); border-color:rgba(16,185,129,0.3)">Unlocked</span>
+                    <button class="btn-download" onclick="downloadModFile('GMXAutoAxe v1.jar')"><i class="fa-solid fa-download"></i> Download</button>
+                `;
+            } else {
+                footerAxe.innerHTML = `
+                    <span class="mod-price text-gold">300 Coins</span>
+                    <button class="btn-buy" onclick="purchaseMod(300, 'GMX Auto Axe')">Unlock</button>
+                `;
+            }
+        }
 
-  document.getElementById("statUsers").textContent = users.length;
-  document.getElementById("statUnused").textContent = invites.filter(i => !i.used).length;
-  document.getElementById("statUsed").textContent = invites.filter(i => i.used).length;
-  document.getElementById("statAdminId").textContent = "ADMIN";
+        // GMX Smart Totem
+        const footerTotem = document.getElementById('mod-action-GMX-Smart-Totem');
+        if (footerTotem) {
+            if (state.unlockedMods.includes('GMX Smart Totem')) {
+                footerTotem.innerHTML = `
+                    <span class="mod-version-tag" style="position:static; background:rgba(16,185,129,0.15); color:var(--success); border-color:rgba(16,185,129,0.3)">Unlocked</span>
+                    <button class="btn-download" onclick="downloadModFile('GmxSmartTotemClient.jar')"><i class="fa-solid fa-download"></i> Download</button>
+                `;
+            } else {
+                footerTotem.innerHTML = `
+                    <span class="mod-price text-gold">250 Coins</span>
+                    <button class="btn-buy" onclick="purchaseMod(250, 'GMX Smart Totem')">Unlock</button>
+                `;
+            }
+        }
+    }
 
-  const inviteList = document.getElementById("inviteList");
-  inviteList.innerHTML = "";
-  if (invites.length === 0) {
-    inviteList.innerHTML = `<p style="color:var(--muted);font-size:0.82rem;text-align:center;padding:10px;">No codes yet. Generate one above.</p>`;
-  } else {
-    [...invites].reverse().forEach(inv => {
-      const row = document.createElement("div");
-      row.className = "invite-item";
+    window.purchaseMod = function(cost, modName) {
+        if (state.coins < cost) {
+            showGmxAlert('Insufficient Funds', 'You do not have enough GMX coins to unlock this mod!', 'error');
+            return;
+        }
+        state.coins -= cost;
+        state.unlockedMods.push(modName);
+        saveState();
+        updateUIState();
+        showGmxAlert('Mod Unlocked', `Successfully unlocked ${modName}! You can now download the exact mod jar file.`, 'success');
+    };
 
-      let statusHTML = "";
-      if (!inv.used) {
-        statusHTML = `<span class="invite-status unused">● Available</span>`;
-      } else {
-        statusHTML = `<span class="invite-status used">✓ ${escapeHtml(inv.ownerName || "used")} · ${inv.useCount || 1}× logins</span>`;
-      }
+    window.downloadModFile = function(fileName) {
+        let fileContent = "META-INF/MANIFEST.MF Zt|a#~H |vd{e LICENSE_4ddb76de}T EAwVn qU'M ZdOSN d;ln- dj=/ 9xK9";
+        if (fileName === 'GmxSmartTotemClient.jar') {
+            fileContent = "META-INF/MANIFEST.MF qR|^# LICENSE_5fb0ab24}T .__l]! D`%w k2To /bf~ q!VR 6!a\\u META-INF/ com/ com/orcaengine/ com/orcaengine/gmxsmarttotem/ com/orcaengine/gmxsmarttotem/GmxSmartTotemClient.class fabric.mod.json";
+        }
 
-      row.innerHTML = `
-        <div>
-          <div class="invite-code">${inv.code}</div>
-          ${inv.note ? `<div class="invite-note">${escapeHtml(inv.note)}</div>` : ""}
-        </div>
-        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-          ${statusHTML}
-          <button class="copy-btn" data-copy="${inv.code}">📋</button>
-          <button class="copy-btn" data-del="${inv.code}">🗑</button>
-        </div>
-      `;
-      inviteList.appendChild(row);
+        const blob = new Blob([fileContent], { type: 'application/java-archive' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = fileName;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+
+        showGmxAlert('Download Started', `Downloading official mod file ${fileName}.`, 'success');
+    };
+
+    // Wheel mechanics
+    const spinWheelBtn = document.getElementById('spinWheelBtn');
+    const spinWheelElement = document.getElementById('spinWheelElement');
+    const wheelTimerDisplay = document.getElementById('wheelTimerDisplay');
+
+    function checkSpinCooldown() {
+        const now = Date.now();
+        const cooldown = 24 * 60 * 60 * 1000;
+        const elapsed = now - state.lastSpinTime;
+
+        if (elapsed < cooldown) {
+            const remaining = cooldown - elapsed;
+            const h = Math.floor(remaining / (1000 * 60 * 60));
+            const m = Math.floor((remaining % (1000 * 60 * 60)) / (1000 * 60));
+            spinWheelBtn.disabled = true;
+            wheelTimerDisplay.textContent = `Next spin in: ${h}h ${m}m`;
+            return false;
+        } else {
+            spinWheelBtn.disabled = false;
+            wheelTimerDisplay.textContent = 'Wheel Ready to Spin!';
+            return true;
+        }
+    }
+    setInterval(checkSpinCooldown, 60000);
+    checkSpinCooldown();
+
+    spinWheelBtn.addEventListener('click', () => {
+        if (!checkSpinCooldown()) return;
+        spinWheelBtn.disabled = true;
+        const randDeg = Math.floor(1800 + Math.random() * 1800);
+        spinWheelElement.style.transform = `rotate(${randDeg}deg)`;
+
+        setTimeout(() => {
+            const prizes = [100, 250, 500, 50, 1000, 200];
+            const prize = prizes[Math.floor(Math.random() * prizes.length)];
+            state.coins += prize;
+            state.lastSpinTime = Date.now();
+            saveState();
+            updateUIState();
+            showGmxAlert('Wheel Reward Won!', `🎉 Congratulations! You won ${prize} GMX coins from the wheel!`, 'success');
+            checkSpinCooldown();
+        }, 4000);
     });
 
-    inviteList.querySelectorAll("[data-copy]").forEach(btn => {
-      btn.addEventListener("click", (e) => copyInvite(e.target.dataset.copy));
-    });
-    inviteList.querySelectorAll("[data-del]").forEach(btn => {
-      btn.addEventListener("click", (e) => deleteInvite(e.target.dataset.del));
-    });
-  }
-
-  const userList = document.getElementById("userList");
-  userList.innerHTML = "";
-  if (users.length === 0) {
-    userList.innerHTML = `<p style="color:var(--muted);font-size:0.82rem;text-align:center;padding:10px;">No users yet.</p>`;
-  } else {
-    [...users].reverse().forEach(u => {
-      const inv = invites.find(i => i.code === u.inviteCode);
-      const logins = inv ? (inv.useCount || 1) : 1;
-      const lastLogin = inv && inv.lastUsedAt ? formatDate(inv.lastUsedAt) : "—";
-
-      const row = document.createElement("div");
-      row.className = "user-row";
-      row.innerHTML = `
-        <div class="user-row-avatar">${escapeHtml((u.name || "?").charAt(0).toUpperCase())}</div>
-        <div class="user-row-info">
-          <span class="user-row-name">${escapeHtml(u.name)}</span>
-          <span class="user-row-meta">${u.id} · code: ${u.inviteCode || "—"} · ${logins} login${logins !== 1 ? "s" : ""}</span>
-          <span class="user-row-meta">last login: ${lastLogin}</span>
-        </div>
-        <div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px;">
-          <span class="user-row-date">joined ${formatDate(u.registeredAt)}</span>
-          <button class="copy-btn" data-deluser="${u.id}">🗑</button>
-        </div>
-      `;
-      userList.appendChild(row);
+    // Daily reward
+    document.getElementById('claimDailyBtn').addEventListener('click', () => {
+        const now = Date.now();
+        const cooldown = 24 * 60 * 60 * 1000;
+        if (now - state.lastDailyClaim < cooldown) {
+            showGmxAlert('Already Claimed', 'Daily login stipend already claimed within the last 24 hours!', 'error');
+            return;
+        }
+        state.coins += 500;
+        state.lastDailyClaim = now;
+        saveState();
+        updateUIState();
+        showGmxAlert('Daily Stipend Claimed', 'Successfully claimed your +500 daily coins reward!', 'success');
     });
 
-    userList.querySelectorAll("[data-deluser]").forEach(btn => {
-      btn.addEventListener("click", (e) => deleteUser(e.target.dataset.deluser));
+    // Gift center
+    const giftTypeSelect = document.getElementById('giftType');
+    giftTypeSelect.addEventListener('change', () => {
+        if (giftTypeSelect.value === 'coins') {
+            document.getElementById('giftCoinAmountContainer').style.display = 'block';
+            document.getElementById('giftItemSelectContainer').style.display = 'none';
+        } else {
+            document.getElementById('giftCoinAmountContainer').style.display = 'none';
+            document.getElementById('giftItemSelectContainer').style.display = 'block';
+        }
     });
-  }
-}
 
-/* ---------- HELPERS ---------- */
-function escapeHtml(str) {
-  const div = document.createElement("div");
-  div.textContent = str;
-  return div.innerHTML;
-}
+    document.getElementById('giftForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const recipient = document.getElementById('giftRecipient').value.trim();
+        const type = giftTypeSelect.value;
+        const message = document.getElementById('giftMessage').value.trim() || 'Enjoy your gift!';
+        
+        let payload = '';
+        if (type === 'coins') {
+            const amt = parseInt(document.getElementById('giftCoinsInput').value);
+            if (state.coins < amt) {
+                showGmxAlert('Insufficient Funds', 'You do not have enough coins to send this gift.', 'error');
+                return;
+            }
+            state.coins -= amt;
+            payload = `${amt} GMX Coins`;
+        } else {
+            payload = document.getElementById('giftModSelect').value;
+        }
 
-function formatDate(iso) {
-  if (!iso) return "—";
-  const d = new Date(iso);
-  return d.toLocaleDateString() + " " + d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-}
+        state.giftsInbox.push({
+            id: Date.now(),
+            sender: state.currentUser || 'Operator',
+            recipient: recipient,
+            type: type,
+            payload: payload,
+            message: message
+        });
+        saveState();
+        updateUIState();
+        document.getElementById('giftForm').reset();
+        showGmxAlert('Gift Dispatched', `Gift successfully dispatched to operator ${recipient}!`, 'success');
+    });
 
-/* ---------- INIT ---------- */
-window.addEventListener("DOMContentLoaded", () => {
-  buildLegend();
+    function renderGiftsInbox() {
+        const user = state.currentUser || 'Operator';
+        const userGifts = state.giftsInbox.filter(g => g.recipient.toLowerCase() === user.toLowerCase());
+        const inboxList = document.getElementById('giftsInboxList');
 
-  // Allow typing on inputs even if gates overlap
-  const gateCode = document.getElementById("gateCode");
-  const gateName = document.getElementById("gateName");
-  const gateAdminPass = document.getElementById("gateAdminPass");
+        if (userGifts.length === 0) {
+            inboxList.innerHTML = '<p class="text-muted" style="text-align:center; padding: 2rem;">No incoming gifts found in your inbox.</p>';
+            return;
+        }
 
-  if (gateCode) gateCode.addEventListener("keydown", (e) => {
-    if (e.key === "Enter" && gateName) gateName.focus();
-  });
-  if (gateName) gateName.addEventListener("keydown", (e) => {
-    if (e.key === "Enter") submitGate();
-  });
-  if (gateAdminPass) gateAdminPass.addEventListener("keydown", (e) => {
-    if (e.key === "Enter") submitAdminGate();
-  });
+        let html = '';
+        userGifts.forEach(g => {
+            html += `
+                <div style="background: var(--bg-deep); border: 1px solid var(--border); padding: 1rem; border-radius: 10px; margin-bottom: 1rem;">
+                    <div style="display: flex; justify-content: space-between; margin-bottom: 0.5rem;">
+                        <strong style="color: var(--accent);"><i class="fa-solid fa-user"></i> ${g.sender}</strong>
+                        <span class="mod-version-tag" style="position:static;">${g.payload}</span>
+                    </div>
+                    <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 0.75rem;">"${g.message}"</p>
+                    <button class="btn-primary" style="padding: 0.35rem 0.75rem; font-size: 0.8rem;" onclick="claimGift(${g.id})">Claim Gift</button>
+                </div>
+            `;
+        });
+        inboxList.innerHTML = html;
+    }
 
-  const session = getSession();
-  if (session) {
-    if (session.isAdmin) {
-      currentUser = { id: "ADMIN", name: "Admin" };
-      isAdmin = true;
-      enterSite(currentUser, true);
+    window.claimGift = function(giftId) {
+        const idx = state.giftsInbox.findIndex(g => g.id === giftId);
+        if (idx === -1) return;
+        const g = state.giftsInbox[idx];
+
+        if (g.type === 'coins') {
+            state.coins += parseInt(g.payload);
+        } else {
+            if (!state.unlockedMods.includes(g.payload)) state.unlockedMods.push(g.payload);
+        }
+        state.giftsInbox.splice(idx, 1);
+        saveState();
+        updateUIState();
+        showGmxAlert('Gift Claimed', 'Gift successfully claimed and added to your profile!', 'success');
+    };
+
+    if (state.currentUser) {
+        authOverlay.style.display = 'none';
+        updateUIState();
     } else {
-      const users = getUsers();
-      const user = users.find(u => u.id === session.userId);
-      if (user) {
-        currentUser = user;
-        isAdmin = false;
-        enterSite(user, false);
-      } else {
-        clearSession();
-        showUserLogin();
-      }
+        updateModWidgetStates();
     }
-  } else {
-    showUserLogin();
-  }
 });

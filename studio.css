@@ -701,3 +701,27 @@ progress {
  #sceneStudio.focusCode .sceneGrid{grid-template-rows:1fr}
  #p3view{flex-basis:32vh}
 }
+#stage {overflow:hidden;touch-action:none}
+#bounds {position:absolute;z-index:4;pointer-events:none;transform-origin:0 0;outline:1px solid #c2fa65;box-shadow:0 0 0 2px #0005;color:#c2fa65}
+#bounds.cutting {outline:2px solid #ffcd72;color:#ffcd72}
+#bounds.cutting::before {content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent 33%,#fff7 33%,#fff7 calc(33% + 1px),transparent calc(33% + 1px),transparent 66%,#fff7 66%,#fff7 calc(66% + 1px),transparent calc(66% + 1px)),linear-gradient(transparent 33%,#fff7 33%,#fff7 calc(33% + 1px),transparent calc(33% + 1px),transparent 66%,#fff7 66%,#fff7 calc(66% + 1px),transparent calc(66% + 1px))}
+#bounds i {position:absolute;pointer-events:auto;transform:translate(-50%,-50%);width:13px;height:13px;border-radius:4px;border:2px solid #15171a;background:currentColor;touch-action:none}
+#bounds i:after {content:"";position:absolute;inset:-5px}
+#props label.typeHere{display:block;color:#c2fa65}
+#props label.typeHere input{width:100%;max-width:100%;margin-top:6px;padding:10px;font-size:16px}
+article>nav {gap:3px;padding:5px 7px;flex-wrap:wrap}
+article>nav button {padding:6px;font-size:12px;white-space:nowrap}
+article>nav button:disabled {opacity:.42}
+article>nav #quickText,article>nav #quickAudio:enabled {color:#c2fa65}
+article>nav #cropMode.active{background:#ffcd72;color:#131415}
+article>nav #ratio{width:66px}
+#toast{top:6px;padding:11px 16px;max-width:55vw}
+#outputMeter{position:absolute;right:58px;width:clamp(44px,6vw,94px);height:14px;accent-color:#c2fa65}
+@media(max-width:1140px){#outputMeter{right:56px;width:45px}#clock{font-size:11px}}
+#soundState:not(:empty){display:block;padding:9px 2px 2px;color:#c2fa65;overflow-wrap:anywhere}
+dialog:has(#engine14){width:min(435px,94vw);padding:24px;gap:4px}
+#renderState{line-height:1.55;min-height:45px;color:#bcc3cd;margin:10px 0}
+#engine14,#preset14,#format,#res{width:58%}
+dialog:has(#engine14) label{margin:5px 0}
+dialog:has(#engine14) progress{accent-color:#c2fa65}
+.endNote{color:#c2fa65;background:#222c20;border-radius:7px;padding:10px;margin-top:7px}

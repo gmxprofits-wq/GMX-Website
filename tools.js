@@ -414,6 +414,7 @@ function renderTitle(l, t, w, h, ctx = canvas.getContext("2d")) {
     words = text.split(/\s+/);
   const full = ctx.measureText(text).width || 1;
   ctx.scale(Math.min(1, (w * 0.92) / full), 1);
+  if(ctx.canvas===canvas && !playing) rememberBounds(l,ctx,[full+size*.4,size*1.34]);
   if (S.box || l.background === "On") {
     ctx.fillStyle = S.box || "#000b";
     ctx.fillRect(
@@ -495,60 +496,6 @@ function toggleMute() {
   }
 }
 $("mute").onclick = toggleMute;
-canvas.onpointerdown = (e) => {
-  if (!clips.length || modal.open) return;
-  pause();
-  const r = canvas.getBoundingClientRect(),
-    s = Math.min(r.width / canvas.width, r.height / canvas.height),
-    w = canvas.width * s,
-    h = canvas.height * s;
-  const x = ((e.clientX - r.left - r.width / 2) / w) * 100,
-    y = ((e.clientY - r.top - r.height / 2) / h) * 100;
-  if (Math.abs(x) > 50 || Math.abs(y) > 50) return;
-  const active = layers.filter(
-    (c) =>
-      c.kind !== "audio" && time >= c.start && time < c.start + duration(c),
-  );
-  const hit = active.reverse().find((c) => {
-    if (c.kind === "text")
-      return (
-        Math.abs(x + 50 - c.x) < Math.min(48, c.size * c.text.length * 0.29) &&
-        Math.abs(y + 50 - c.y) < c.size
-      );
-    const point = poseAt(c, clipFraction(c));
-    const im = getPlayer(c),
-      iw = im.videoWidth || im.width,
-      ih = im.videoHeight || im.height,
-      k = (Math.min(w / iw, h / ih) * point.scale) / 2;
-    return (
-      Math.abs(x - point.x) <= (k * iw) / w &&
-      Math.abs(y - point.y) <= (k * ih) / h
-    );
-  });
-  const c =
-    hit || clips.find((c) => time < start(c) + duration(c)) || clips.at(-1);
-  checkpoint();
-  selected = c;
-  if (c.keys?.length) {
-    const { x, y, scale } = poseAt(c, clipFraction(c));
-    Object.assign(c, { x, y, scale });
-  }
-  const x0 = c.x,
-    y0 = c.y,
-    lo = c.kind === "text" ? 0 : -100;
-  canvas.setPointerCapture(e.pointerId);
-  canvas.onpointermove = (ev) => {
-    c.x = clamp(x0 + ((ev.clientX - e.clientX) * 100) / w, lo, 100);
-    c.y = clamp(y0 + ((ev.clientY - e.clientY) * 100) / h, lo, 100);
-    if (c.keys?.length) savePose(c);
-    draw();
-  };
-  canvas.onlostpointercapture = () => {
-    canvas.onpointermove = null;
-    refresh();
-  };
-  refresh();
-};
 // Small preview canvases reuse the actual compositing functions.
 function sample(cool) {
   const el = document.createElement("canvas");
@@ -643,6 +590,7 @@ function chooseVisual(key, value) {
   else if (key !== "filter") play();
 }
 function tab(id) {
+  window.mobilePane?.(id==="media"?"media":id==="sound"?"audio":"tools");
   const map = {
     media: "library",
     bench: "utilities",
@@ -771,6 +719,9 @@ $("song").onclick = () =>
   });
 async function decode(file) {
   setupAudio();
+  if(soundCache.has(file)){
+    try {file=(await soundtrack(file)).wav} catch {}
+  }
   try {
     return await audio.decodeAudioData(await file.arrayBuffer());
   } catch {

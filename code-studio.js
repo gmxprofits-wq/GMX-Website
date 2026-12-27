@@ -403,11 +403,7 @@ for (const id of ["csSize", "csFPS", "csDuration", "csRatio"])
     if (csPlaying) previewJS();
   };
 function saveSketch(blob, ext) {
-  const a = document.createElement("a");
-  a.download = csTitle().replace(/[^a-z0-9]+/gi, "-") + "." + ext;
-  a.href = URL.createObjectURL(blob);
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  download(blob, ext, csTitle());
 }
 $("saveSource").onclick = () => {
   saveSketch(new Blob([srcEditor.value], { type: "text/javascript" }), "js");
@@ -460,11 +456,13 @@ async function runRender(mode) {
       if (task.signal.aborted) throw Error("Cancelled");
       saveSketch(blob, "png");
     } else {
-      const video = await encodeSketch(
+      const downloadMovie=mode==="video";
+      const renderCount=spec.count+(downloadMovie?3*spec.fps:0);
+      const video = await (downloadMovie?gmxEnd.standalone:encodeSketch)(
         spec,
         (i) => worker.frame(spec, i),
         (n) => {
-          $("csProgress").value = n / spec.count;
+          $("csProgress").value = n / renderCount;
           csLog(
             "Rendering " +
               spec.width +
@@ -473,7 +471,7 @@ async function runRender(mode) {
               " · " +
               n +
               " / " +
-              spec.count +
+              renderCount +
               " frames",
           );
         },

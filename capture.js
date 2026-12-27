@@ -52,7 +52,7 @@ $("previewAudio").onclick = async () => {
   if (!["audio", "video"].includes(c?.kind))
     return say("Select an audio or video clip");
   pause();
-  const el = new Audio(assets.get(c.asset).url);
+  const el = new Audio(assets.get(c.asset).soundURL || assets.get(c.asset).url);
   solo = el;
   el.currentTime = c.in;
   el.playbackRate = c.speed;
@@ -204,6 +204,7 @@ async function putSound(file, at, clip) {
     selected.volume = clip.volume || 100;
     selected.fadeIn = clip.fadeIn;
     selected.fadeOut = clip.fadeOut;
+    selected.duck = clip.duck || "Off";
     clip.muted = true;
   }
   time = at;
@@ -381,18 +382,31 @@ async function extract(file, clip, save = false) {
   pause();
   const at = clip ? offsetOf(clip) : time >= total() ? 0 : time;
   try {
-    setupAudio();
-    await audio.resume();
-    audioNote("Reading soundtrack…");
+    audioNote("Reading soundtrack…",true);
     let result;
-    if (
+    const isVideo=clip?.kind==="video" || (!clip && !file.type.startsWith("audio"));
+    if(isVideo){
+      if($("compat").checked){soundCache.delete(file);$("compat").checked=false}
+      try{
+        result=sliceSound(await soundtrack(file),clip);
+      }catch(error){
+        if(error.message.includes("no audio stream")||error.message.includes("only silence")||error.message.includes("within this trim"))throw error;
+        try{
+          setupAudio();
+          const decoded=await audio.decodeAudioData(await file.arrayBuffer());
+          result=new File([wav(decoded,clip?.in,clip?.out)],file.name+".wav",{type:"audio/wav"});
+        }catch{
+          throw Error("Could not read video audio. "+error.message);
+        }
+      }
+    }else if (
       save &&
       file.type === "audio/wav" &&
       clip?.in === 0 &&
       clip.out === assets.get(clip.asset).el.duration
     )
       result = file;
-    else if (!$("compat").checked || file.type === "audio/wav") {
+    else if ((!$("compat").checked && file.size < 256000000) || file.type === "audio/wav") {
       try {
         const buf = await decode(file);
         result = new File([wav(buf, clip?.in, clip?.out)], file.name + ".wav", {
@@ -404,9 +418,12 @@ async function extract(file, clip, save = false) {
       }
     }
     if (!result) {
+      setupAudio();
+      await audio.resume();
       audioNote("Trying compatibility playback. Keep this window active.");
       result = await playbackExtract(file, clip);
     }
+    if (clip && ![...clips,...layers].includes(clip)) throw Error("Clip changed. Select the video again.");
     if (save) {
       download(result, "wav");
       audioNote("WAV saved.");

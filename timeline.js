@@ -35,7 +35,7 @@ function fitSequence() {
     ...layers.map((c) => c.start + duration(c)),
     1,
   );
-  $("zoom").value = Math.min(160, ($("scroll").clientWidth - 108) / span);
+  $("zoom").value = Math.min(160, (($("scroll").clientWidth || window.innerWidth-80) - 108) / span);
   $("scroll").scrollLeft = 0;
   timeline();
   draw();

@@ -105,7 +105,7 @@ async function switchEdit(d) {
       for (let i = 0; i < files.length; i++)
         pending.push(await readAsset(files[i], d.files[i]));
     }
-    for (const a of assets.values()) URL.revokeObjectURL(a.url);
+    for (const a of assets.values()) {URL.revokeObjectURL(a.url);if(a.soundURL)URL.revokeObjectURL(a.soundURL)}
     assets.clear();
     players.clear();
     past = [];
